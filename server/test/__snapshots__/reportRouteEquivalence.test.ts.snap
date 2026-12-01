@@ -105,6 +105,12 @@ exports[`GET /api/projects/:id/report: full body is unchanged > COMBINED group 1
         "importedRetainedChars": 0,
         "insertedImageCount": 0,
         "lastPhaseRatio": 0,
+        "reducedRate": {
+          "docsChars": 375,
+          "reasons": [
+            "large-insert",
+          ],
+        },
         "retainedChars": 2000,
         "retainedTextShare": 0.926,
         "selfChurnRatio": 0,
@@ -266,6 +272,12 @@ exports[`GET /api/projects/:id/report: full body is unchanged > EDITOR group (do
         "importedRetainedChars": 0,
         "insertedImageCount": 0,
         "lastPhaseRatio": 0,
+        "reducedRate": {
+          "docsChars": 375,
+          "reasons": [
+            "large-insert",
+          ],
+        },
         "retainedChars": 2000,
         "retainedTextShare": 0.926,
         "selfChurnRatio": 0,
