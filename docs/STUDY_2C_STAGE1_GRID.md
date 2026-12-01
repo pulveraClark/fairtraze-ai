@@ -152,3 +152,34 @@ The honest-long-write limit is 300 characters per insert event (S9 uses 250).
 Note on Stage 1 scenario 6: its text says about 20,000 characters, but its data is about 27,000 characters (50 inserts of about 540). The Stage 1 numbers are right for that data; the Stage 1 setup line is corrected, and scenario 6 here uses exactly 20,000.
 
 Nothing here changes any score in the app. Adopting any rule needs its own approval and a scoring-rules version bump.
+
+## Final tuning of the day caps
+
+All values are starting guesses, no source. "Earns" = points over the same member without the odd behaviour. Honest-work cost is marked when more than 3 points.
+
+### GitHub: day cap 400 / 600 / 800 (V3c / V5c / V6c), factor 0.1, comment/import cap on
+
+| Variant | S2 padding | S3 giant paste | S4 split in 8 | Split gain (S4 - S3, points) | S7 largest move (points) | S8 honest heavy day | S8 cost (points) | Padding earns | Paste earns |
+|---|---|---|---|---|---|---|---|---|---|
+| **V3c** (400) | 38.2% -> 18.1% | 41.7% -> 27.2% | 43.6% -> 29.1% | +1.9 | 0.2 | 27.2% -> 21.8% | 5.4 **(loses more than 3)** | 5.4 | 12.0 |
+| **V5c** (600) | 38.2% -> 18.1% | 41.7% -> 28.8% | 43.6% -> 30.7% | +1.9 | 0.2 | 27.2% -> 24.1% | 3.1 **(loses more than 3)** | 5.4 | 13.6 |
+| **V6c** (800) | 38.2% -> 18.1% | 41.7% -> 30.2% | 43.6% -> 32.1% | +1.9 | 0.2 | 27.2% -> 26.1% | 1.1 | 5.4 | 15.0 |
+
+Flag changes (Low contribution / Overload, any member) in S2, S3, S4, S7: V3c none; V5c none; V6c none. Today, padding earns 25.6 and the paste 26.5 points.
+
+**Reading:** among rows that keep honest-work cost at or under 3 points (and the balanced team within 1 point), the lowest padding plus paste earnings is **V6c**: honest cost 1.1 points, padding plus paste earnings 20.4 points in total. Rows over the limit: V3c (5.4), V5c (3.1).
+
+### Docs: insert rule I2 (T=1500, F=0.25), per-day cap 3000 / 6000 / 10000 characters (D3 / D6 / D10)
+
+| Variant | S5 repeated | S6 one 20,000 insert | S6b same text, 50 inserts | S9 honest 6,000 | S9 cost (points) | S7 largest move (points) | Earns S5 / S6 / S6b (points) |
+|---|---|---|---|---|---|---|---|
+| **D3** (3,000) | 30.0% -> 13.3% | 34.9% -> 21.6% | 34.9% -> 26.5% | 26.7% -> 23.2% | 3.5 **(loses more than 3)** | 0.0 | 3.0 / 11.3 / 16.2 |
+| **D6** (6,000) | 30.0% -> 13.3% | 34.9% -> 25.0% | 34.9% -> 28.8% | 26.7% -> 26.6% | 0.1 | 0.0 | 3.0 / 14.7 / 18.5 |
+| **D10** (10,000) | 30.0% -> 13.3% | 34.9% -> 25.1% | 34.9% -> 31.1% | 26.7% -> 26.6% | 0.1 | 0.0 | 3.0 / 14.8 / 20.8 |
+| **off** (no day cap, reference) | 30.0% -> 13.3% | 34.9% -> 25.1% | 34.9% -> 34.9% | 26.7% -> 26.6% | 0.1 | 0.0 | 3.0 / 14.8 / 24.6 |
+
+Flag changes (Low contribution / Overload, any member) in S5, S6, S6b, S9, S7: D3 none; D6 none; D10 none.
+
+**Reading:** among rows that keep honest-work cost at or under 3 points (and the balanced team within 1 point), the lowest S5 + S6 + S6b earnings is **D6**: honest cost 0.1 points, S5 + S6 + S6b earnings 36.2 points in total. Rows over the limit: D3 (3.5).
+
+Nothing here changes any score in the app. Adopting any rule needs its own approval and a scoring-rules version bump.

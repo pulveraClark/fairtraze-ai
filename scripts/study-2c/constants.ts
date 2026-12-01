@@ -20,6 +20,15 @@ export const LARGE_INSERT_CHARS = 20000;
 export const GRID_BALANCED_MAX_MOVE_POINTS = 1;
 export const HONEST_COST_MARK_POINTS = 3;
 
+// ---- Grid, final tuning of the day caps. STARTING GUESSES, NO SOURCE. ----
+/** GitHub: day cap on the day's raw total only, with the comment/import cap on. V3c, V5c, V6c. */
+export const TUNING_GITHUB_DAY_CAPS = [400, 600, 800] as const;
+export const TUNING_GITHUB_FACTOR = 0.1;
+/** Docs: insert rule I2 fixed (T=1500, F=0.25), per-day cap (characters in full) varied. D3, D6, D10. */
+export const TUNING_DOCS_DAY_CAPS = [3000, 6000, 10000] as const;
+export const TUNING_DOCS_INSERT_T = 1500;
+export const TUNING_DOCS_INSERT_F = 0.25;
+
 /** Rule A. Weights by line structure. Categories follow UnifIDE (Cabiso et al. 2026); the exact numbers are the brief's. */
 export const LINE_STRUCTURE_WEIGHTS = {
   definition: 2.0,      // function / class / interface / enum / def / method signature

@@ -45,6 +45,8 @@ export interface DocsOptions {
   insertFactor?: number;
   /** false switches the per-day cap off (grid only). Default true = the Stage 1 proposal. */
   dayCap?: boolean;
+  /** Characters counted in full per member per day (default DOCS_DAY_CAP_CHARS = 3,000). The rest counts at DOCS_OVER_CAP_FACTOR. */
+  dayCapChars?: number;
 }
 
 /** The insert rule on its own: characters that count for ONE insert of `chars` characters. */
@@ -81,7 +83,7 @@ export function adjustDocsInserts(inserts: readonly DocInsert[], opts: DocsOptio
   let beforeDayCap = 0;
   for (const v of byDay.values()) {
     beforeDayCap += v;
-    weightedChars += opts.dayCap === false ? v : capWithDiminishingReturns(v, DOCS_DAY_CAP_CHARS, DOCS_OVER_CAP_FACTOR);
+    weightedChars += opts.dayCap === false ? v : capWithDiminishingReturns(v, opts.dayCapChars ?? DOCS_DAY_CAP_CHARS, DOCS_OVER_CAP_FACTOR);
   }
   return { weightedChars, countedCharsByDay: counted, sessionDates, repeatedChars, beforeDayCap };
 }

@@ -6,10 +6,12 @@ import { dirname, resolve } from "node:path";
 import type { Flag } from "../../shared/src/types.js";
 import { buildScenarios, buildGridScenarios, DEADLINE } from "./synthetic.js";
 import { scoreGithub, scoreDocs, commitValue, type GithubMember, type DocsMember } from "./engine.js";
-import { VARIANTS, BALANCED_MAX_MOVE_POINTS } from "./gridVariants.js";
+import { VARIANTS, BALANCED_MAX_MOVE_POINTS, TUNING_VARIANTS, TUNING_DOCS_VARIANTS } from "./gridVariants.js";
+import { steadyDocs } from "./synthetic.js";
 import {
   COMMENT_IMPORT_SHARE_CAP, HEAVY_DAY_TARGET_WEIGHTED_LINES, HEAVY_DAY_COMMITS, HONEST_COST_MARK_POINTS, HONEST_BURST_MAX_CHARS,
   DOCS_INSERT_T_OPTIONS, DOCS_INSERT_F_DEFAULT, DOCS_INSERT_F_LOW, GRID_BALANCED_MAX_MOVE_POINTS,
+  TUNING_GITHUB_DAY_CAPS, TUNING_GITHUB_FACTOR, TUNING_DOCS_DAY_CAPS, TUNING_DOCS_INSERT_T, TUNING_DOCS_INSERT_F,
 } from "./constants.js";
 
 const IDS = [1, 2, 3, 4, 7];
@@ -181,6 +183,67 @@ const i2 = DOC_VARS[2];
 const a = docsCell(G.s6, i2, false), ab = docsCell(G.s6b, i2, false), dcOnly = docsCell(G.s6b, DOC_VARS[0], true), dc9 = docsCell(G.s9, DOC_VARS[0], true);
 md.push("**What a size-only rule cannot stop.** The insert rule looks at one insert event at a time, so text pasted in pieces under T slips through (S6b under I2 without the day cap: D at " + pct(ab.prop) + "% against " + pct(a.prop) + "% for the same text pasted at once, and " + pct(n0b.prop) + "% with no rule); the only rule here that limits the pieces is the per-day cap (S6b with the day cap alone: " + pct(dcOnly.prop) + "%), but the day cap also trims an honest long day (S9 with the day cap alone: D " + pct(dc9.today) + "% -> " + pct(dc9.prop) + "%, a cost of " + ((dc9.today - dc9.prop) * 100).toFixed(1) + " points). So the day cap does the stopping and the insert rule only helps against one big paste (S6: " + pct(n0.prop) + "% with no rule, " + pct(a.prop) + "% under I2).", "");
 md.push("Note on Stage 1 scenario 6: its text says about 20,000 characters, but its data is about 27,000 characters (50 inserts of about 540). The Stage 1 numbers are right for that data; the Stage 1 setup line is corrected, and scenario 6 here uses exactly 20,000.", "");
+md.push("Nothing here changes any score in the app. Adopting any rule needs its own approval and a scoring-rules version bump.", "");
+
+// ======================= Final tuning of the day caps =======================
+md.push("## Final tuning of the day caps", "");
+md.push("All values are starting guesses, no source. \"Earns\" = points over the same member without the odd behaviour. Honest-work cost is marked when more than " + HONEST_COST_MARK_POINTS + " points.", "");
+
+// ---- GitHub: V3c, V5c, V6c (day cap only, factor 0.10, comment cap on) ----
+md.push(`### GitHub: day cap ${TUNING_GITHUB_DAY_CAPS.join(" / ")} (V3c / V5c / V6c), factor ${TUNING_GITHUB_FACTOR}, comment/import cap on`, "");
+md.push("| Variant | S2 padding | S3 giant paste | S4 split in 8 | Split gain (S4 - S3, points) | S7 largest move (points) | S8 honest heavy day | S8 cost (points) | Padding earns | Paste earns |", "|---|---|---|---|---|---|---|---|---|---|");
+interface TuneRowG { id: string; cost: number; s7: number; pad: number; paste: number; flags: string }
+const tg: TuneRowG[] = [];
+for (const v of TUNING_VARIANTS) {
+  const c = Object.fromEntries([2, 3, 4, 7].map((id) => [id, cell(id, v)])) as Record<number, Cell>;
+  const p8 = scoreGithub(G.s8, "proposed", DEADLINE, false, v);
+  const cost = (s8t.report.members[D].contributionShare - p8.report.members[D].contributionShare) * 100;
+  const pad = (c[2].earns ?? 0) * 100, paste = (c[3].earns ?? 0) * 100;
+  const flagsChanged = [2, 3, 4, 7].filter((id) => c[id].flagsProp !== c[id].flagsToday).map((id) => `S${id}`);
+  tg.push({ id: v.id, cost, s7: c[7].maxMove, pad, paste, flags: flagsChanged.length ? flagsChanged.join(", ") : "none" });
+  md.push(`| **${v.id}** (${v.cap}) | ${cellText(c[2])} | ${cellText(c[3])} | ${cellText(c[4])} | ${pts(c[4].proposed - c[3].proposed)} | ${c[7].maxMove.toFixed(1)}${c[7].maxMove <= BALANCED_MAX_MOVE_POINTS ? "" : " (over 1)"} | ${pct(s8t.report.members[D].contributionShare)}% -> ${pct(p8.report.members[D].contributionShare)}% | ${cost.toFixed(1)}${costMark(cost)} | ${pad.toFixed(1)} | ${paste.toFixed(1)} |`);
+}
+md.push("", `Flag changes (Low contribution / Overload, any member) in S2, S3, S4, S7: ${tg.map((r) => `${r.id} ${r.flags}`).join("; ")}. Today, padding earns ${(((grid[0].c[2].earnsToday ?? 0)) * 100).toFixed(1)} and the paste ${(((grid[0].c[3].earnsToday ?? 0)) * 100).toFixed(1)} points.`, "");
+
+function pickReading(rows: { id: string; cost: number; s7: number; odd: number }[], what: string): string {
+  const ok = rows.filter((r) => r.cost <= HONEST_COST_MARK_POINTS && r.s7 <= BALANCED_MAX_MOVE_POINTS);
+  if (ok.length > 0) {
+    const best = ok.reduce((a, b) => (b.odd < a.odd ? b : a));
+    return `**Reading:** among rows that keep honest-work cost at or under ${HONEST_COST_MARK_POINTS} points (and the balanced team within ${BALANCED_MAX_MOVE_POINTS} point), the lowest ${what} is **${best.id}**: honest cost ${best.cost.toFixed(1)} points, ${what} ${best.odd.toFixed(1)} points in total. ${ok.length === rows.length ? "All rows qualify on cost, so the choice is a straight trade between cost and earnings." : `Rows over the limit: ${rows.filter((r) => !ok.includes(r)).map((r) => `${r.id} (${r.cost.toFixed(1)})`).join(", ")}.`}`;
+  }
+  const closest = rows.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return `**Reading:** no row keeps honest-work cost at or under ${HONEST_COST_MARK_POINTS} points. The closest is **${closest.id}** at ${closest.cost.toFixed(1)} points (${what} ${closest.odd.toFixed(1)} points in total).`;
+}
+md.push(pickReading(tg.map((r) => ({ id: r.id, cost: r.cost, s7: r.s7, odd: r.pad + r.paste })), "padding plus paste earnings"), "");
+
+// ---- Docs: insert rule I2, per-day cap 3000 / 6000 / 10000 ----
+md.push(`### Docs: insert rule I2 (T=${TUNING_DOCS_INSERT_T}, F=${TUNING_DOCS_INSERT_F}), per-day cap ${TUNING_DOCS_DAY_CAPS.join(" / ")} characters (D3 / D6 / D10)`, "");
+md.push("| Variant | S5 repeated | S6 one 20,000 insert | S6b same text, 50 inserts | S9 honest 6,000 | S9 cost (points) | S7 largest move (points) | Earns S5 / S6 / S6b (points) |", "|---|---|---|---|---|---|---|---|");
+const weakLen = steadyDocs(3, 2, 2).inserts.length;
+function tuneDocs(members: DocsMember[], dayCapChars: number | null) {
+  const opts = { insertFullChars: TUNING_DOCS_INSERT_T, insertFactor: TUNING_DOCS_INSERT_F, dayCap: dayCapChars !== null, dayCapChars: dayCapChars ?? undefined };
+  const t = scoreDocs(members, "today", DEADLINE);
+  const p = scoreDocs(members, "proposed", DEADLINE, opts);
+  const stripped = members.map((m, i) => (i === D ? { ...m, inserts: m.inserts.slice(0, weakLen) } : m));
+  const without = scoreDocs(stripped, "proposed", DEADLINE, opts).report.members[D].contributionShare;
+  const moved = p.report.members.some((m, i) => (m.flags.length > 0) !== (t.report.members[i].flags.length > 0) || m.flags.join() !== t.report.members[i].flags.join());
+  return {
+    today: t.report.members[D].contributionShare, prop: p.report.members[D].contributionShare,
+    earns: (p.report.members[D].contributionShare - without) * 100, moved,
+    maxMove: Math.max(...p.report.members.map((m, i) => Math.abs(m.contributionShare - t.report.members[i].contributionShare))) * 100,
+  };
+}
+const td: { id: string; cost: number; s7: number; odd: number; moved: boolean }[] = [];
+const docRows: { id: string; cap: number | null }[] = [...TUNING_DOCS_VARIANTS.map((r) => ({ id: r.id, cap: r.dayCapChars as number | null })), { id: "off", cap: null }];
+for (const r of docRows) {
+  const c5 = tuneDocs(G.s5, r.cap), c6 = tuneDocs(G.s6, r.cap), c6b = tuneDocs(G.s6b, r.cap), c9 = tuneDocs(G.s9, r.cap), c7 = tuneDocs(G.s7docs, r.cap);
+  const cost = (c9.today - c9.prop) * 100;
+  if (r.cap !== null) td.push({ id: r.id, cost, s7: c7.maxMove, odd: c5.earns + c6.earns + c6b.earns, moved: c5.moved || c6.moved || c6b.moved || c9.moved || c7.moved });
+  const f = (c: { today: number; prop: number }) => `${pct(c.today)}% -> ${pct(c.prop)}%`;
+  md.push(`| **${r.id}**${r.cap === null ? " (no day cap, reference)" : ` (${r.cap.toLocaleString("en-US")})`} | ${f(c5)} | ${f(c6)} | ${f(c6b)} | ${f(c9)} | ${cost.toFixed(1)}${costMark(cost)} | ${c7.maxMove.toFixed(1)}${c7.maxMove <= GRID_BALANCED_MAX_MOVE_POINTS ? "" : " (over 1)"} | ${c5.earns.toFixed(1)} / ${c6.earns.toFixed(1)} / ${c6b.earns.toFixed(1)} |`);
+}
+md.push("", `Flag changes (Low contribution / Overload, any member) in S5, S6, S6b, S9, S7: ${td.map((r) => `${r.id} ${r.moved ? "yes, see the grid" : "none"}`).join("; ")}.`, "");
+md.push(pickReading(td, "S5 + S6 + S6b earnings"), "");
 md.push("Nothing here changes any score in the app. Adopting any rule needs its own approval and a scoring-rules version bump.", "");
 
 const text = md.join("\n");

@@ -4,8 +4,8 @@ import { adjustDocsInserts, normalizeText, applyInsertRule, type DocInsert } fro
 import { analysisDayOf } from "../../shared/src/analysisDay.js";
 import { commitValue, scoreGithub } from "./engine.js";
 import { buildScenarios, buildGridScenarios, DEADLINE } from "./synthetic.js";
-import { VARIANTS } from "./gridVariants.js";
-import { COMMENT_IMPORT_SHARE_CAP, HEAVY_DAY_COMMITS, HONEST_BURST_MAX_CHARS, HONEST_LONG_WRITE_CHARS } from "./constants.js";
+import { VARIANTS, TUNING_VARIANTS, TUNING_DOCS_VARIANTS } from "./gridVariants.js";
+import { COMMENT_IMPORT_SHARE_CAP, HEAVY_DAY_COMMITS, HONEST_BURST_MAX_CHARS, HONEST_LONG_WRITE_CHARS, TUNING_GITHUB_DAY_CAPS, TUNING_GITHUB_FACTOR, TUNING_DOCS_DAY_CAPS, TUNING_DOCS_INSERT_T, TUNING_DOCS_INSERT_F } from "./constants.js";
 import { COMMIT_CAP_LINES, OVER_CAP_FACTOR, DOCS_DAY_CAP_CHARS } from "./constants.js";
 
 describe("cap math", () => {
@@ -259,5 +259,55 @@ describe("grid part 2 scenario data", () => {
     expect(one.text.length).toBe(20000);
     const pieces = g.s6b[g.subject].inserts.slice(-50);
     expect(pieces.map((p) => p.text).join("")).toBe(one.text);
+  });
+});
+
+describe("final tuning of the day caps", () => {
+  it("GitHub day caps 400 / 600 / 800 at factor 0.10", () => {
+    expect(capDayOnly([{ day: "d", value: 1000 }], 400, 0.1)).toBeCloseTo(400 + 600 * 0.1);
+    expect(capDayOnly([{ day: "d", value: 1000 }], 600, 0.1)).toBeCloseTo(600 + 400 * 0.1);
+    expect(capDayOnly([{ day: "d", value: 1000 }], 800, 0.1)).toBeCloseTo(800 + 200 * 0.1);
+  });
+  it("a bigger day cap never counts less than a smaller one", () => {
+    for (const raw of [100, 500, 900, 5000]) {
+      const v = TUNING_GITHUB_DAY_CAPS.map((cap) => capDayOnly([{ day: "d", value: raw }], cap, TUNING_GITHUB_FACTOR));
+      expect(v[1]).toBeGreaterThanOrEqual(v[0]);
+      expect(v[2]).toBeGreaterThanOrEqual(v[1]);
+    }
+  });
+  it("tuning rows are exactly V3c, V5c, V6c with the comment cap on and the day cap only rule", () => {
+    expect(TUNING_VARIANTS.map((v) => v.id)).toEqual(["V3c", "V5c", "V6c"]);
+    expect(TUNING_VARIANTS.map((v) => v.cap)).toEqual([400, 600, 800]);
+    expect(TUNING_VARIANTS.every((v) => v.rule === "dayOnly" && v.commentCap && v.factor === 0.1)).toBe(true);
+  });
+  it("V3c equals the earlier grid's V3c row", () => {
+    const earlier = VARIANTS.find((v) => v.id === "V3c")!;
+    expect(TUNING_VARIANTS[0]).toMatchObject({ rule: earlier.rule, cap: earlier.cap, factor: earlier.factor, commentCap: earlier.commentCap });
+    const s3 = buildScenarios().find((s) => s.id === 3)!;
+    const a = scoreGithub(s3.github!, "proposed", DEADLINE, false, earlier).report.members[3].contributionShare;
+    const b = scoreGithub(s3.github!, "proposed", DEADLINE, false, TUNING_VARIANTS[0]).report.members[3].contributionShare;
+    expect(b).toBe(a);
+  });
+  it("Docs variants are D3, D6, D10 with the stated day caps", () => {
+    expect(TUNING_DOCS_VARIANTS.map((v) => [v.id, v.dayCapChars])).toEqual([["D3", 3000], ["D6", 6000], ["D10", 10000]]);
+    expect(TUNING_DOCS_INSERT_T).toBe(1500);
+    expect(TUNING_DOCS_INSERT_F).toBe(0.25);
+  });
+  const mk = (n: number): DocInsert[] => Array.from({ length: n / 250 }, (_, i) => ({ day: "d", iso: "2026-11-10T02:00:00Z", block: "sentence" as const, text: `b${i}_`.padEnd(250, "x") }));
+  it("Docs dayCapChars: 6,000 honest characters count in full at 6000 and 10000, at 3,750 at 3000", () => {
+    const base = { insertFullChars: 1500, insertFactor: 0.25 };
+    expect(adjustDocsInserts(mk(6000), { ...base, dayCapChars: 3000 }).weightedChars).toBe(3000 + 3000 * 0.25);
+    expect(adjustDocsInserts(mk(6000), { ...base, dayCapChars: 6000 }).weightedChars).toBe(6000);
+    expect(adjustDocsInserts(mk(6000), { ...base, dayCapChars: 10000 }).weightedChars).toBe(6000);
+  });
+  it("Docs default and dayCap:false are unchanged", () => {
+    expect(adjustDocsInserts(mk(6000)).weightedChars).toBe(3000 + 3000 * 0.25);
+    expect(adjustDocsInserts(mk(6000), { dayCap: false }).weightedChars).toBe(6000);
+  });
+  it("Docs: a larger day cap never counts less (20,000 in pieces under T)", () => {
+    const pieces: DocInsert[] = Array.from({ length: 50 }, (_, i) => ({ day: "d", iso: "2026-11-10T02:00:00Z", block: "sentence", text: `p${i}_`.padEnd(400, "y") }));
+    const v = TUNING_DOCS_DAY_CAPS.map((c) => adjustDocsInserts(pieces, { insertFullChars: 1500, insertFactor: 0.25, dayCapChars: c }).weightedChars);
+    expect(v[0]).toBeLessThan(v[1]);
+    expect(v[1]).toBeLessThan(v[2]);
   });
 });
