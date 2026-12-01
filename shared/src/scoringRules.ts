@@ -14,7 +14,10 @@
 //   4 = Combined reports: when one source (GitHub or Docs) has no activity from anyone, the active
 //       source carries the whole blend (effective weight 1, the other 0) so shares add up to 100%
 //       and flags compare a real share with 1/N; both active or both quiet keeps the blend
-export const SCORING_RULES_VERSION = 4;
+//   5 = GitHub: line structure weights (UnifIDE), comment/import cap (30% of a commit), per-member
+//       per-Manila-day cap (600 weighted lines in full, 0.10 beyond), see shared/src/lineStructure.ts.
+//       Docs rules (repeated text, insert rule, day cap, block weights) join version 5 in later commits.
+export const SCORING_RULES_VERSION = 5;
 
 /** True when a stored report was scored with older rules. A missing version means version 1. */
 export function isRulesOutdated(stored: { scoringRulesVersion?: number } | null | undefined): boolean {

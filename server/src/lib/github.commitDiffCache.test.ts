@@ -195,14 +195,15 @@ describe("fetchRepoStats merge-commit exclusion", () => {
     expect(member.commitImpactBreakdown.structural).toBe(0);
     expect(member.codeLinesAdded).toBe(5);
     expect(member.fileTypeBreakdown.source).toBe(5);
-    expect(member.weightedAdditions).toBe(5);
+    // rules v5: `const x = 1;` is a literal assignment line (0.8), 5 lines x source weight 1.0
+    expect(member.weightedAdditions).toBeCloseTo(4);
     expect(member.commitDates).toEqual(["2026-01-03T00:00:00Z", "2026-01-01T00:00:00Z"]);
     expect(member.filesChanged).toBe(2);
     // The analyzed total now matches the stats-API commit count (which also excludes merges).
     expect(sum(member.commitImpactBreakdown)).toBe(member.commits);
   });
 
-  it("weights lines by type: comments count 0.25 and blank lines 0 in weightedAdditions, display counts unchanged", async () => {
+  it("weights lines by structure (rules v5): literal 0.8, comment 0.3, blank 0 in weightedAdditions, display counts unchanged", async () => {
     const patch = ["@@ -0,0 +1,6 @@", "+const a = 1;", "+const b = 2;", "+// note", "+// note 2", "+", "+"].join("\n");
     const { member } = await run(
       [{ sha: "c1", parents: one, date: "2026-01-01T00:00:00Z" }],
@@ -211,8 +212,34 @@ describe("fetchRepoStats merge-commit exclusion", () => {
     expect(member.codeLinesAdded).toBe(2);
     expect(member.commentLinesAdded).toBe(2);
     expect(member.blankLinesAdded).toBe(2);
-    // (2 code + 2 comment * 0.25 + 2 blank * 0) x source weight 1.0 x functional 1.0
-    expect(member.weightedAdditions).toBe(2.5);
+    // (2 literal * 0.8 + 2 comment * 0.3 + 2 blank * 0) x source weight 1.0 x functional 1.0; comments are 27%
+    // of the commit's weighted lines, under the 30% comment/import cap
+    expect(member.weightedAdditions).toBeCloseTo(2.2);
+  });
+
+  it("caps a member's Manila day at 600 weighted lines (rest at 0.10), however many commits it was split into", async () => {
+    // 4 commits on the same Manila day, 400 `doWork();` lines each in a source file = 1,600 weighted lines
+    const big = (name: string): FakeFile => ({
+      filename: name, status: "modified", additions: 400, deletions: 0,
+      patch: `@@ -0,0 +1,400 @@\n${Array.from({ length: 400 }, () => "+doWork();").join("\n")}`,
+    });
+    const list: ListItem[] = ["a", "b", "c", "d"].map((s, i) => ({ sha: s, parents: one, date: `2026-01-05T0${i}:00:00Z` }));
+    const { member } = await run(list, { a: [big("a.ts")], b: [big("b.ts")], c: [big("c.ts")], d: [big("d.ts")] });
+    // each commit is structural? 1 file, 400 lines, not new -> functional x1.0; day total 1600 -> 600 + 1000 x 0.1
+    expect(member.weightedAdditions).toBeCloseTo(700);
+  });
+
+  it("different Manila days are capped separately", async () => {
+    const big = (name: string): FakeFile => ({
+      filename: name, status: "modified", additions: 500, deletions: 0,
+      patch: `@@ -0,0 +1,500 @@\n${Array.from({ length: 500 }, () => "+doWork();").join("\n")}`,
+    });
+    const list: ListItem[] = [
+      { sha: "x", parents: one, date: "2026-01-06T02:00:00Z" },
+      { sha: "y", parents: one, date: "2026-01-05T02:00:00Z" },
+    ];
+    const { member } = await run(list, { x: [big("a.ts")], y: [big("b.ts")] });
+    expect(member.weightedAdditions).toBeCloseTo(1000);
   });
 
   it("keeps a single-parent (squash) merge", async () => {

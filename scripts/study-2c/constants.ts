@@ -29,15 +29,8 @@ export const TUNING_DOCS_DAY_CAPS = [3000, 6000, 10000] as const;
 export const TUNING_DOCS_INSERT_T = 1500;
 export const TUNING_DOCS_INSERT_F = 0.25;
 
-/** Rule A. Weights by line structure. Categories follow UnifIDE (Cabiso et al. 2026); the exact numbers are the brief's. */
-export const LINE_STRUCTURE_WEIGHTS = {
-  definition: 2.0,      // function / class / interface / enum / def / method signature
-  control: 1.5,         // if / else / for / while / switch / case / try / catch / return / throw
-  literalAssign: 0.8,   // x = 5, name: "abc", flag = true
-  importOrComment: 0.3, // import lines, comment lines, doc-comment / docstring lines
-  other: 1.0,           // every other code line
-  empty: 0,             // blank, closing-only (}, ), ];), or no letter/digit at all
-} as const;
+/** Rule A. Weights by line structure (UnifIDE, Cabiso et al. 2026). Now defined in shared (rules version 5). */
+export { LINE_STRUCTURE_WEIGHTS, COMMENT_IMPORT_SHARE_CAP } from "../../shared/src/lineStructure.js";
 
 /** Rule B. Starting guess, no source. */
 export const COMMIT_CAP_LINES = 400; // weighted lines of one commit counted in full
@@ -56,7 +49,3 @@ export const DOCS_BLOCK_WEIGHTS = {
   quoteCaptionBoilerplate: 0.3,
   emptyRepeatedFormatOnly: 0,
 } as const;
-
-/** Variant grid only (run-grid.ts). Starting guess, no source. Comment and import lines count in full only up to this
- *  share of the commit's total weighted lines (comments included); the excess counts at the variant's over-cap factor. */
-export const COMMENT_IMPORT_SHARE_CAP = 0.3;

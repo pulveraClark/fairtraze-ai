@@ -1,9 +1,11 @@
 import { Octokit } from "@octokit/rest";
 import type { PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "./prisma.js";
-import { classifyAddedLines, LINE_TYPE_WEIGHTS } from "@shared/lineClassifier.js";
+import { classifyAddedLines } from "@shared/lineClassifier.js";
 import { getFileWeight, categorizeFile } from "@shared/fileWeights.js";
 import { classifyCommit, COMMIT_IMPACT } from "@shared/commitClassifier.js";
+import { applyCommentImportCap, capDayOnly, structureFileValue } from "@shared/lineStructure.js";
+import { analysisDayOf } from "@shared/analysisDay.js";
 
 // Cap on how many of a member's commits get diff-sampled for line-level analysis.
 // Kept well within GitHub's 5,000 req/hr authenticated rate limit — see CLAUDE.md's
@@ -122,9 +124,11 @@ async function fetchCommitShasAndDates(
   owner: string,
   repo: string,
   login: string
-): Promise<{ dates: string[]; shas: string[] }> {
+): Promise<{ dates: string[]; shas: string[]; shaDates: string[] }> {
   const dates: string[] = [];
   const shas: string[] = [];
+  // Same order and length as `shas` ("" when GitHub gave no date), so the day cap can match each sampled commit to its day.
+  const shaDates: string[] = [];
   let page = 1;
 
   while (true) {
@@ -140,13 +144,14 @@ async function fetchCommitShasAndDates(
         commit.commit?.committer?.date ?? commit.commit?.author?.date;
       if (date) dates.push(date);
       shas.push(commit.sha);
+      shaDates.push(date ?? "");
     }
 
     if (commits.length < 100) break;
     page++;
   }
 
-  return { dates, shas };
+  return { dates, shas, shaDates };
 }
 
 type CommitFiles = NonNullable<GitHubCommitDetail["files"]>;
@@ -194,12 +199,15 @@ async function getFilesForShas(
 // Fetches per-commit diffs for the given SHAs (via the cache above, populating it on miss).
 // Processes oldest-first for accurate self-churn tracking.
 // Cap: caller must pass at most COMMIT_DIFF_SAMPLE_CAP SHAs.
+// `shaDates` (optional, same order as `shas`, ISO timestamps) tells the per-day cap which Manila day each commit
+// belongs to. A commit with no date gets a day of its own, so it is never capped against another commit.
 export async function fetchCommitDiffs(
   octokit: Octokit,
   owner: string,
   repo: string,
   shas: string[],
-  prisma: PrismaClient = defaultPrisma
+  prisma: PrismaClient = defaultPrisma,
+  shaDates: string[] = []
 ): Promise<{
   codeLinesAdded: number;
   commentLinesAdded: number;
@@ -214,7 +222,8 @@ export async function fetchCommitDiffs(
   let codeLinesAdded    = 0;
   let commentLinesAdded = 0;
   let blankLinesAdded   = 0;
-  let weightedAdditions = 0;
+  // Rules v5: one value per commit, capped per member per Manila day once all commits are in.
+  const commitValues: { day: string; value: number }[] = [];
 
   // Self-churn tracking: how many lines the member added to a file that were later deleted by them
   const fileAddedLines = new Map<string, number>(); // filename → running tally of lines added
@@ -228,6 +237,10 @@ export async function fetchCommitDiffs(
   const orderedShas = [...shas].reverse();
   const filesBySha = await getFilesForShas(prisma, octokit, owner, repo, orderedShas);
 
+  // shaDates is parallel to `shas` (newest first), orderedShas is reversed.
+  const dateBySha = new Map<string, string>();
+  shas.forEach((s, i) => dateBySha.set(s, shaDates[i] ?? ""));
+
   for (const sha of orderedShas) {
     const files = filesBySha.get(sha) ?? [];
 
@@ -238,6 +251,7 @@ export async function fetchCommitDiffs(
     let commitDeletions       = 0;
     let commitHasSourceFiles  = false;
     let commitWeightedRaw     = 0;
+    let commitCommentPart     = 0; // comment + import share of commitWeightedRaw (for the comment/import cap)
 
     for (const file of files) {
       const filename = file.filename;
@@ -280,13 +294,12 @@ export async function fetchCommitDiffs(
         ? classifyAddedLines(filename, addedLines)
         : { code: 0, comment: 0, blank: 0 };
 
-      // Weighted additions: line type (code 1.0, comment 0.25, blank 0) x file-type weight,
-      // multiplied by commit impact later
-      commitWeightedRaw += (
-        counts.code    * LINE_TYPE_WEIGHTS.code +
-        counts.comment * LINE_TYPE_WEIGHTS.comment +
-        counts.blank   * LINE_TYPE_WEIGHTS.blank
-      ) * weight;
+      // Weighted additions (rules v5): line structure weight (definition 2.0, control 1.5, literal 0.8,
+      // import/comment 0.3, other 1.0, empty 0) x file-type weight. The comment/import cap, the commit
+      // impact multiplier and the per-day cap are applied after the file loop (see below).
+      const sv = structureFileValue(filename, addedLines, weight);
+      commitWeightedRaw += sv.raw;
+      commitCommentPart += sv.commentPart;
 
       // File-type breakdown (generated files contribute 0 weight and are excluded)
       if (category !== "generated" && category in fileTypeBreakdown) {
@@ -307,8 +320,16 @@ export async function fetchCommitDiffs(
       hasSourceFiles:  commitHasSourceFiles,
     });
     commitImpactBreakdown[impact]++;
-    weightedAdditions += commitWeightedRaw * COMMIT_IMPACT[impact];
+    // Order (rules v5): structure x file weight, then the comment/import cap, then the commit-impact multiplier.
+    const capped = applyCommentImportCap(commitWeightedRaw, commitCommentPart);
+    const date = dateBySha.get(sha) ?? "";
+    commitValues.push({ day: analysisDayOf(date) ?? `commit:${sha}`, value: capped * COMMIT_IMPACT[impact] });
   }
+
+  // Per member per Manila day: the day's raw total counts in full up to the day cap, the rest at the over-cap
+  // factor. No per-commit cap, so splitting one dump into several commits on a day changes nothing.
+  // The self-churn discount is applied later in shared/scoring.ts, after this total.
+  const weightedAdditions = capDayOnly(commitValues);
 
   const selfChurnRatio =
     totalAdditionsForChurn > 0 ? selfDeletedTotal / totalAdditionsForChurn : 0;
@@ -363,7 +384,7 @@ export async function fetchRepoStats(
     const additions = contributor.weeks.reduce((s, w) => s + w.a, 0);
     const deletions = contributor.weeks.reduce((s, w) => s + w.d, 0);
 
-    const { dates: commitDates, shas } = await fetchCommitShasAndDates(
+    const { dates: commitDates, shas, shaDates } = await fetchCommitShasAndDates(
       octokit,
       owner,
       repo,
@@ -371,7 +392,7 @@ export async function fetchRepoStats(
     );
 
     const shasToSample = shas.slice(0, COMMIT_DIFF_SAMPLE_CAP);
-    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample);
+    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample, defaultPrisma, shaDates.slice(0, COMMIT_DIFF_SAMPLE_CAP));
 
     const entry: GitHubContributorData = {
       githubUsername: login,
@@ -392,7 +413,7 @@ export async function fetchRepoStats(
 
     console.log(`[github] "${login}" missing from stats API — fetching directly`);
 
-    const { dates: commitDates, shas } = await fetchCommitShasAndDates(
+    const { dates: commitDates, shas, shaDates } = await fetchCommitShasAndDates(
       octokit,
       owner,
       repo,
@@ -405,7 +426,7 @@ export async function fetchRepoStats(
     }
 
     const shasToSample = shas.slice(0, COMMIT_DIFF_SAMPLE_CAP);
-    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample);
+    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample, defaultPrisma, shaDates.slice(0, COMMIT_DIFF_SAMPLE_CAP));
 
     // additions/deletions come from the weekly stats breakdown in the stats API.
     // For the fallback path we derive them from the diff data instead.
