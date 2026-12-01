@@ -786,3 +786,34 @@ describe("StudentGroupPage: Manage Group badge", () => {
     expect(btn.textContent).toBe("Manage Group");
   });
 });
+
+describe("StudentGroupPage: team balance pill popover", () => {
+  const teamOf = (shares: number[]) => shares.map((s, i) => ({ userId: i + 1, name: `Member ${i}`, isLeader: i === 0, functionalRoles: ["DEVELOPER"], hasAvatar: false, avatarUpdatedAt: null, contributionShare: s, githubContributionShare: s, documentContributionShare: 0, flags: [], tasks: { open: 0, done: 0 } }));
+  const forbidden = /risk|healthy|moderate|index|gini/i;
+
+  beforeEach(() => { state.notes = []; state.setup = undefined; state.tasks = []; window.history.pushState({}, "", "/student/group/1?tab=report"); });
+
+  it("a plain member's pill explains itself in one plain sentence with no numbers, names or risk words", async () => {
+    state.data = groupFixture({ report: { ...(groupFixture().report as object), evenness: "very-uneven", memberCount: 5 } });
+    renderPage();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Work is very uneven. Show why." }));
+    const pop = await screen.findByTestId("balance-popover");
+    expect(pop.textContent).toContain("A few members have much larger shares than the rest.");
+    expect(pop.textContent).not.toMatch(/\d/);
+    expect(pop.textContent).not.toMatch(forbidden);
+    expect(pop.textContent).not.toContain("Ana Cruz");
+  });
+
+  it("the leader's pill adds the biggest, smallest and equal share from the team view, still no names or risk words", async () => {
+    state.data = groupFixture({
+      membership: { role: "LEADER", functionalRoles: ["DEVELOPER"], joinedAt: "", roleSuggestion: null },
+      report: { ...(groupFixture().report as object), evenness: "very-uneven", memberCount: 5, team: teamOf([0.538, 0.2, 0.1, 0.1, 0.062]) },
+    });
+    renderPage();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Work is very uneven. Show why." }));
+    const pop = await screen.findByTestId("balance-popover");
+    expect(pop.textContent).toContain("The biggest share is 53.8% and the smallest is 6.2%. An equal share is 20%.");
+    expect(pop.textContent).not.toMatch(forbidden);
+    expect(pop.textContent).not.toContain("Member 0");
+  });
+});

@@ -35,7 +35,7 @@ import { BriefModal } from "../components/BriefCard";
 import { RoleModal, canSuggestRole } from "../components/RoleModal";
 import { InfoTip } from "../components/ui/InfoTip";
 import { TIPS, helpLink } from "../lib/helpText";
-import { studentHealthLabel, evennessLine, earlyDataFlagsNote, AI_CARD_NOTE } from "../lib/studentDisplay";
+import { evennessLine, earlyDataFlagsNote, AI_CARD_NOTE } from "../lib/studentDisplay";
 import { groupTabs, resolveTab, tabFromSearch, type GroupTab } from "../lib/groupTabs";
 import { YourShareTile } from "../components/YourShareTile";
 import { openAttachmentByName, type BriefAttachment } from "../lib/briefAttachments";
@@ -51,6 +51,7 @@ import { LoadingState } from "../components/ui/LoadingState";
 import { NextStepLine } from "../components/NextStepLine";
 import { deriveSetupProgress, setupCardVisible, setupGateVisible } from "../lib/groupSetup";
 import { nextStepText } from "../lib/nextStep";
+import { StudentBalancePill } from "../components/StudentBalancePill";
 import { LeaderTeamCard, type LeaderTeamMember } from "../components/LeaderTeamCard";
 import { ChartsButton } from "../components/charts/ChartsButton";
 import { useChartsPanel } from "../hooks/useChartsPanel";
@@ -723,9 +724,13 @@ export function StudentGroupPage({ projectId }: { projectId: number }) {
             {report?.noActivity ? (
               <NoActivityPill />
             ) : report?.evenness && (
-              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${HEALTH_BADGE[report.evenness] ?? ""}`}>
-                {studentHealthLabel(report.evenness)}
-              </span>
+              <StudentBalancePill
+                evenness={report.evenness}
+                pillClass={`text-xs font-semibold px-2.5 py-1 rounded-full border ${HEALTH_BADGE[report.evenness] ?? ""}`}
+                // Numbers only for the leader, whose page already lists every member's share (report.team).
+                shares={isLeader && report.team ? report.team.flatMap((m) => (m.contributionShare === null ? [] : [m.contributionShare])) : null}
+                memberCount={report.memberCount}
+              />
             )}
           </div>
         </div>

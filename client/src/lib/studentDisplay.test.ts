@@ -27,3 +27,25 @@ describe("AI_CARD_NOTE", () => {
     expect(AI_CARD_NOTE).not.toMatch(/generate|gini|band|health/i);
   });
 });
+
+import { studentBalanceReason, STUDENT_BALANCE_FOOTER } from "./studentDisplay";
+
+describe("studentBalanceReason", () => {
+  it("with numbers (leader's team view): biggest, smallest and equal share, then the footer", () => {
+    const r = studentBalanceReason("very-uneven", [0.538, 0.3, 0.1, 0.062, 0], 5);
+    expect(r.label).toBe("Work is very uneven");
+    expect(r.detail).toBe("The biggest share is 53.8% and the smallest is 0%. An equal share is 20%.");
+    expect(r.footer).toBe(STUDENT_BALANCE_FOOTER);
+    expect(studentBalanceReason("very-uneven", [0.538, 0.2, 0.2, 0.062, 0], 5).detail).toContain("53.8%");
+  });
+  it("without numbers: one plain sentence per label, no digits", () => {
+    expect(studentBalanceReason("very-uneven", null, 4).detail).toBe("A few members have much larger shares than the rest.");
+    expect(studentBalanceReason("a-bit-uneven", null, 4).detail).toBe("Some members have larger shares than others.");
+    expect(studentBalanceReason("even", null, 4).detail).toBe("Shares are close to equal.");
+    expect(studentBalanceReason("even", [], 4).detail).toBe("Shares are close to equal."); // missing shares
+  });
+  it("no activity: label and footer only; an unknown word has no sentence", () => {
+    expect(studentBalanceReason("even", [0.5, 0.5], 2, true).detail).toBeNull();
+    expect(studentBalanceReason("weird", null, 2).detail).toBeNull();
+  });
+});

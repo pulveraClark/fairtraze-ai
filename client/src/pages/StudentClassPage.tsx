@@ -2,7 +2,7 @@ import { ClassCodeLabel } from "../components/ClassCodeLabel";
 import { AppFooter } from "../components/AppFooter";
 import { AnalyzedAgo } from "../components/AnalyzedAgo";
 import { classCrumb } from "../lib/classLabel";
-import { studentHealthLabel } from "../lib/studentDisplay";
+import { StudentBalancePill } from "../components/StudentBalancePill";
 import { useState } from "react";
 import { NoActivityPill } from "../components/NoActivityPill";
 import { BriefModal } from "../components/BriefCard";
@@ -257,9 +257,11 @@ export function ProjectCard({
                 {g.report?.noActivity ? (
                   <NoActivityPill />
                 ) : g.report?.evenness && (
-                  <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full border ${HEALTH_BADGE[g.report.evenness] ?? "text-slate-500 bg-slate-50 border-slate-200"}`}>
-                    {studentHealthLabel(g.report.evenness)}
-                  </span>
+                  <StudentBalancePill
+                    evenness={g.report.evenness}
+                    pillClass={`text-xs font-semibold px-1.5 py-0.5 rounded-full border ${HEALTH_BADGE[g.report.evenness] ?? "text-slate-500 bg-slate-50 border-slate-200"}`}
+                    memberCount={0}
+                  />
                 )}
               </div>
 

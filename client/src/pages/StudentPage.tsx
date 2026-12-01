@@ -1,7 +1,7 @@
 import { ClassCodeLabel } from "../components/ClassCodeLabel";
 import { AppFooter } from "../components/AppFooter";
 import { AnalyzedAgo } from "../components/AnalyzedAgo";
-import { studentHealthLabel } from "../lib/studentDisplay";
+import { StudentBalancePill } from "../components/StudentBalancePill";
 import { useEffect, useState } from "react";
 import { classAccent } from "../lib/classBand";
 import { NoActivityPill } from "../components/NoActivityPill";
@@ -270,9 +270,11 @@ export function ClassCard({
             {latestReport.noActivity ? (
               <NoActivityPill />
             ) : (
-              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${HEALTH_BADGE[latestReport.evenness] ?? "text-slate-500 bg-slate-50 border-slate-200"}`}>
-                {studentHealthLabel(latestReport.evenness)}
-              </span>
+              <StudentBalancePill
+                evenness={latestReport.evenness}
+                pillClass={`text-xs font-semibold px-2.5 py-1 rounded-full border ${HEALTH_BADGE[latestReport.evenness] ?? "text-slate-500 bg-slate-50 border-slate-200"}`}
+                memberCount={0}
+              />
             )}
             <p className="text-xs text-slate-700">
               <AnalyzedAgo iso={latestReport.generatedAt} />
