@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma.js";
 import { fetchOrderedEvents, replayEditEvents } from "./editReplay.js";
 import { computeDocsCredit } from "./docsCredit.js";
+import { blockPerSlot, readBlockSpans } from "./docsBlocks.js";
 import { readPresentImages } from "./imageRegistry.js";
 import { countEligibleImages } from "@shared/imageCredit.js";
 import type { RawDocumentMemberStats } from "@shared/types.js";
@@ -46,7 +47,9 @@ export async function computeDocumentRawStats(
 
   // Rules v5: weighted and per-day counts come from computeDocsCredit (repeated-text rule, insert rule, per-day cap).
   // retainedChars stays the plain surviving-character count (display).
-  const credit = computeDocsCredit(slots);
+  // Block type of each surviving character comes from the saved yjsState; missing or unreadable = weight 1.0.
+  const saved = await prisma.document.findUnique({ where: { id: documentId }, select: { yjsState: true } });
+  const credit = computeDocsCredit(slots, blockPerSlot(readBlockSpans(saved?.yjsState), slots.length));
   const retainedChars = new Map<number, number>();
   const importedRetainedChars = new Map<number, number>();
   for (const slot of slots) {
