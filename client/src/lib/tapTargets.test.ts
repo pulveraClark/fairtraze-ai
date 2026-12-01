@@ -7,12 +7,26 @@ import { fileURLToPath } from "node:url";
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f: string) => fs.readFileSync(path.join(SRC, f), "utf8");
 
+/** The text between the braces of the first `@media (pointer: coarse)` rule, found by matching braces (it need not be last in the file). */
+function coarseBlock(css: string): { found: boolean; inner: string; withoutBlock: string } {
+  const start = css.indexOf("@media (pointer: coarse)");
+  if (start < 0) return { found: false, inner: "", withoutBlock: css };
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  for (let i = open; i < css.length; i++) {
+    if (css[i] === "{") depth++;
+    else if (css[i] === "}" && --depth === 0) return { found: true, inner: css.slice(open + 1, i), withoutBlock: css.slice(0, start) + css.slice(i + 1) };
+  }
+  return { found: false, inner: "", withoutBlock: css };
+}
+
 describe("tap targets", () => {
   const css = read("index.css");
 
   it(".ft-hit is at least 32px, and 40px on coarse pointers", () => {
     expect(/\.ft-hit\s*\{[^}]*min-width:\s*2rem;[^}]*min-height:\s*2rem/s.test(css)).toBe(true);
-    const coarse = /@media \(pointer: coarse\)\s*\{([\s\S]*)\}\s*$/.exec(css)?.[1] ?? "";
+    const { found, inner: coarse } = coarseBlock(css);
+    expect(found).toBe(true); // the block was found, so the checks below cannot pass on an empty string
     expect(coarse).toMatch(/\.ft-hit\s*\{\s*min-width:\s*2\.5rem;\s*min-height:\s*2\.5rem/);
     expect(coarse).toMatch(/\.ft-app-content :where\(button/);
   });
@@ -22,7 +36,9 @@ describe("tap targets", () => {
   });
 
   it("the coarse rule is only inside the pointer media query (desktop heights unchanged)", () => {
-    const outside = css.replace(/@media \(pointer: coarse\)\s*\{[\s\S]*\}\s*$/, "");
+    const { found, withoutBlock: outside } = coarseBlock(css);
+    expect(found).toBe(true);
+    expect(outside.length).toBeLessThan(css.length); // the block really was cut out
     expect(outside).not.toMatch(/where\(button/);
   });
 
