@@ -1,3 +1,5 @@
+Earlier proposal numbers. The shipped v5 results are in STUDY_2C_SHIPPED_V5.md.
+
 # Panel 2C, Stage 1: sensitivity study (read-only)
 
 **Question from the panel:** "contribution percentage stays high if a lot of lines are added."
