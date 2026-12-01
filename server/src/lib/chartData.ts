@@ -130,6 +130,7 @@ export function buildQualityData(
   runs: StoredRun[],
   sourceType: ChartDataDto["sourceType"],
   people: ReadonlyMap<number, CurrentPerson>,
+  highTaskCounts: ReadonlyMap<number, { done: number; total: number }> = new Map(),
 ): QualityDataDto {
   const latest = [...runs].sort((a, b) => b.generatedAt.getTime() - a.generatedAt.getTime())[0];
   const stored = latest ? parse(latest.content) : null;
@@ -145,12 +146,13 @@ export function buildQualityData(
       const lines = ft
         ? { source: num(ft.source) ?? 0, test: num(ft.test) ?? 0, docs: num(ft.docs) ?? 0, style: num(ft.style) ?? 0, config: num(ft.config) ?? 0, other: num(ft.other) ?? 0 }
         : null;
-      members.push({ userId: id, name: m.studentName, testLineSharePct: testLineSharePct(lines), impactMix, kind: kindOfWork(impactMix) });
+      members.push({ userId: id, name: m.studentName, testLineSharePct: testLineSharePct(lines), impactMix, kind: kindOfWork(impactMix), highTasks: highTaskCounts.get(id) ?? { done: 0, total: 0 } });
     }
   }
   return {
     sourceType,
     analyzedAt: latest ? latest.generatedAt.toISOString() : null,
+    highTasksSetUp: [...highTaskCounts.values()].some((c) => c.total > 0),
     noTestFiles: !members.some((x) => (x.testLineSharePct ?? 0) > 0),
     members,
   };

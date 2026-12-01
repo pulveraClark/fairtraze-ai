@@ -82,6 +82,8 @@ export interface QualityMemberSignals {
   /** Newest-100-commit type counts; null when the stored report has none. */
   impactMix: { structural: number; functional: number; cosmetic: number; trivial: number } | null;
   kind: "substantial" | "small" | "mixed" | "not-enough";
+  /** Tasks the team marked high-priority and assigned to this member: how many are done, of how many. Planning data. */
+  highTasks: { done: number; total: number };
 }
 
 export interface QualityDataDto {
@@ -89,6 +91,8 @@ export interface QualityDataDto {
   analyzedAt: string | null;
   /** True when no member has any counted test line (the card shows one line instead of a column). */
   noTestFiles: boolean;
+  /** False when the team has marked no task high-priority (the card shows "Not set up"). */
+  highTasksSetUp: boolean;
   /** Empty for EDITOR-only groups. */
   members: QualityMemberSignals[];
 }

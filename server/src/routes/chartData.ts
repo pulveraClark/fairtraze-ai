@@ -108,7 +108,22 @@ chartDataRouter.get(
       select: { generatedAt: true, content: true },
     });
 
-    res.json(buildQualityData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships)));
+    // Planning data only: tasks the team marked HIGH priority, per assignee (done of all assigned).
+    const grouped = await prisma.task.groupBy({
+      by: ["assignedToUserId", "status"],
+      where: { projectId, priority: "HIGH", assignedToUserId: { not: null } },
+      _count: { _all: true },
+    });
+    const high = new Map<number, { done: number; total: number }>();
+    for (const g of grouped) {
+      if (g.assignedToUserId === null) continue;
+      const c = high.get(g.assignedToUserId) ?? { done: 0, total: 0 };
+      c.total += g._count._all;
+      if (g.status === "DONE") c.done += g._count._all;
+      high.set(g.assignedToUserId, c);
+    }
+
+    res.json(buildQualityData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships), high));
   },
 );
 

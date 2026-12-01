@@ -13,15 +13,17 @@ interface Props {
 }
 
 export const QUALITY_BADGE = "Signals, not scores";
+export const HIGH_TASKS_COLUMN = "High-priority tasks done (marked by the team)";
 export const NO_TESTS_LINE = "No test files in this repository.";
 
 export function qualityTable(data: QualityDataDto, detailed: boolean): ChartTableData {
   const showTests = !data.noTestFiles;
-  const columns = ["Member", ...(showTests ? ["Tests"] : []), "Kind of work", ...(detailed ? ["Structural", "Functional", "Cosmetic", "Trivial"] : [])];
+  const columns = ["Member", ...(showTests ? ["Tests"] : []), "Kind of work", HIGH_TASKS_COLUMN, ...(detailed ? ["Structural", "Functional", "Cosmetic", "Trivial"] : [])];
   const rows = data.members.map((m) => [
     m.name,
     ...(showTests ? [m.testLineSharePct === null ? "No data" : `${m.testLineSharePct}% of lines`] : []),
     KIND_LABELS[m.kind],
+    !data.highTasksSetUp ? "Not set up" : m.highTasks.total === 0 ? "None assigned" : `${m.highTasks.done} of ${m.highTasks.total}`,
     ...(detailed ? [m.impactMix?.structural ?? "-", m.impactMix?.functional ?? "-", m.impactMix?.cosmetic ?? "-", m.impactMix?.trivial ?? "-"] : []),
   ]);
   return { caption: "Quality signals per member", columns, rows };

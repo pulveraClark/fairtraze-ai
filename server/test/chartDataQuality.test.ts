@@ -60,7 +60,7 @@ describe("GET /api/groups/:id/chart-data/quality", () => {
     const s = await setup();
     const res = await get(s.project, s.instructor);
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body).sort()).toEqual(["analyzedAt", "members", "noTestFiles", "sourceType"]);
+    expect(Object.keys(res.body).sort()).toEqual(["analyzedAt", "highTasksSetUp", "members", "noTestFiles", "sourceType"]);
     expect(keysOf(res.body).filter((k) => /gini|band|index|health|flag|narrative|share$|hint/i.test(k.replace("testLineSharePct", "")))).toEqual([]);
     expect(JSON.stringify(res.body)).not.toMatch(/gini|0\.3137|moderate risk|worth a look|free-rider|contributionShare|additions/i);
     expect(res.body.noTestFiles).toBe(false);
@@ -69,7 +69,26 @@ describe("GET /api/groups/:id/chart-data/quality", () => {
     expect(byId[s.leader.id].kind).toBe("substantial");
     expect(byId[s.member.id].testLineSharePct).toBe(0);
     expect(byId[s.member.id].kind).toBe("not-enough"); // 4 sampled commits
-    expect(Object.keys(byId[s.leader.id]).sort()).toEqual(["impactMix", "kind", "name", "testLineSharePct", "userId"]);
+    expect(Object.keys(byId[s.leader.id]).sort()).toEqual(["highTasks", "impactMix", "kind", "name", "testLineSharePct", "userId"]);
+  });
+
+  it("high-priority tasks: done of assigned per member, planning data only; none marked = not set up", async () => {
+    const s = await setup();
+    let res = await get(s.project, s.instructor);
+    expect(res.body.highTasksSetUp).toBe(false);
+    const mkTask = (number: number, assignee: number | null, status: "DONE" | "TODO", priority: "HIGH" | "LOW") =>
+      prisma.task.create({ data: { projectId: s.project.id, number, title: `Secret title ${number}`, assignedToUserId: assignee, createdByUserId: s.leader.id, status, priority, done: status === "DONE" } });
+    await mkTask(1, s.leader.id, "DONE", "HIGH");
+    await mkTask(2, s.leader.id, "DONE", "HIGH");
+    await mkTask(3, s.leader.id, "TODO", "HIGH");
+    await mkTask(4, s.leader.id, "DONE", "LOW");
+    await mkTask(5, null, "DONE", "HIGH");
+    res = await get(s.project, s.instructor);
+    expect(res.body.highTasksSetUp).toBe(true);
+    const byId = Object.fromEntries(res.body.members.map((m: { userId: number }) => [m.userId, m]));
+    expect(byId[s.leader.id].highTasks).toEqual({ done: 2, total: 3 });
+    expect(byId[s.member.id].highTasks).toEqual({ done: 0, total: 0 });
+    expect(JSON.stringify(res.body)).not.toMatch(/Secret title/);
   });
 
   it("says noTestFiles when nobody has a counted test line", async () => {

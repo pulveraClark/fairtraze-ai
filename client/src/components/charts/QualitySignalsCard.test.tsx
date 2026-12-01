@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { QualitySignalsCard, qualityTable, NO_TESTS_LINE, QUALITY_BADGE } from "./QualitySignalsCard";
+import { QualitySignalsCard, qualityTable, NO_TESTS_LINE, QUALITY_BADGE, HIGH_TASKS_COLUMN } from "./QualitySignalsCard";
 import type { QualityDataDto } from "@shared/chartData";
 
 const base: QualityDataDto = {
-  sourceType: "GITHUB", analyzedAt: "2026-11-09T02:00:00Z", noTestFiles: false,
+  sourceType: "GITHUB", analyzedAt: "2026-11-09T02:00:00Z", noTestFiles: false, highTasksSetUp: true,
   members: [
-    { userId: 1, name: "Ana", testLineSharePct: 20, impactMix: { structural: 2, functional: 5, cosmetic: 1, trivial: 0 }, kind: "substantial" },
-    { userId: 2, name: "Ben", testLineSharePct: null, impactMix: null, kind: "not-enough" },
+    { userId: 1, name: "Ana", testLineSharePct: 20, impactMix: { structural: 2, functional: 5, cosmetic: 1, trivial: 0 }, kind: "substantial", highTasks: { done: 3, total: 4 } },
+    { userId: 2, name: "Ben", testLineSharePct: null, impactMix: null, kind: "not-enough", highTasks: { done: 0, total: 0 } },
   ],
 };
 
@@ -19,6 +19,14 @@ describe("QualitySignalsCard", () => {
     expect(screen.getByText("Not enough data yet")).toBeTruthy();
     expect(screen.getByText("20% of lines")).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Tests" })).toBeTruthy();
+  });
+
+  it("high-priority tasks: 'n of m', 'None assigned', and 'Not set up' when the team marked none", () => {
+    const { rerender } = render(<QualitySignalsCard data={base} isLoading={false} isError={false} />);
+    expect(screen.getByText("3 of 4")).toBeTruthy();
+    expect(screen.getByText("None assigned")).toBeTruthy();
+    rerender(<QualitySignalsCard data={{ ...base, highTasksSetUp: false }} isLoading={false} isError={false} />);
+    expect(screen.getAllByText("Not set up").length).toBe(2);
   });
 
   it("with no test lines anywhere: one line, no Tests column, no 'No tests' per member", () => {
@@ -40,7 +48,7 @@ describe("QualitySignalsCard", () => {
   });
 
   it("the detailed table adds the four commit-type counts", () => {
-    expect(qualityTable(base, true).columns).toEqual(["Member", "Tests", "Kind of work", "Structural", "Functional", "Cosmetic", "Trivial"]);
-    expect(qualityTable(base, false).columns).toEqual(["Member", "Tests", "Kind of work"]);
+    expect(qualityTable(base, true).columns).toEqual(["Member", "Tests", "Kind of work", HIGH_TASKS_COLUMN, "Structural", "Functional", "Cosmetic", "Trivial"]);
+    expect(qualityTable(base, false).columns).toEqual(["Member", "Tests", "Kind of work", HIGH_TASKS_COLUMN]);
   });
 });

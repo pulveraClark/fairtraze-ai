@@ -42,4 +42,5 @@ export const QUALITY_HELP =
   "Signals describe the kind of work. They are not scores and do not change any result. " +
   "Tests shows how much of a member's counted lines are in test files. Many projects and assignments do not need tests, so none is not a fault, and it says nothing about how good any tests are. " +
   "Kind of work covers only the newest 100 sampled commits per member. " +
+  "Tasks are the ones the team marked high-priority: planning notes, not proof of difficulty. " +
   "A section the team deleted is not counted as missing.";
