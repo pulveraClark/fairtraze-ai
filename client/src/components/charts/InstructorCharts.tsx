@@ -1,6 +1,7 @@
 import { ChartPanel } from "./ChartPanel";
 import { ChartCard } from "./ChartCard";
 import { ActivityCalendarCard } from "./ActivityCalendarCard";
+import { ShareOverTimeCard } from "./ShareOverTimeCard";
 import { OUTDATED_CHART_NOTE } from "./ChartMeta";
 import { StackedBars } from "./StackedBars";
 import { useChartDataQuery } from "../../hooks/useChartData";
@@ -66,11 +67,18 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
           id: "time",
           title: "Work over time",
           children: chart.data ? (
+            <>
+            <ShareOverTimeCard
+              data={chart.data}
+              title="Share over time"
+              help="How each member's share of the group's recorded work changed from one analysis to the next; the right-hand end is the share in the current report. Only analyses made with the current scoring rules are used. It shows recorded activity, not quality, and it is not a grade."
+            />
             <ActivityCalendarCard
               data={chart.data}
               title="Activity calendar"
               help="Each square is a day (Philippine time) with commits or editing sessions, and the number says how many. Use the menu to look at one member. It shows recorded activity, not quality or effort."
             />
+            </>
           ) : (
             <ChartCard title="Activity calendar" help="Days with commits or editing sessions. Recorded activity, not quality." empty={wait}><span /></ChartCard>
           ),

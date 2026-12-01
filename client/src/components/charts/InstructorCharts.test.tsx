@@ -44,6 +44,19 @@ describe("InstructorChartsPanel", () => {
     expect(screen.getByRole("img", { name: /Unassigned: To do 1/ })).toBeTruthy();
   });
 
+  it("share over time: ends on the current report's numbers", () => {
+    state.data = {
+      ...data,
+      weekHistory: [
+        { at: "2026-11-02T00:00:00Z", day: "2026-11-02", shares: { "1": 60, "2": 40 } },
+        { at: "2026-11-09T02:00:00Z", day: "2026-11-09", shares: { "1": 55, "2": 45 } },
+      ],
+    };
+    state.isError = false;
+    render(<InstructorChartsPanel {...props} outdated={false} />);
+    expect(within(screen.getByRole("region", { name: "Share over time" })).getByText("Ana").closest("li")?.textContent).toContain("55.0%");
+  });
+
   it("shows the activity calendar for the whole group, with last analyzed and the outdated note", () => {
     state.data = data; state.isError = false;
     render(<InstructorChartsPanel {...props} outdated />);
