@@ -62,16 +62,23 @@ describe("InstructorChartsPanel", () => {
   });
 
   it("share over time: ends on the current report's numbers", () => {
-    state.data = {
-      ...data,
-      weekHistory: [
-        { at: "2026-11-02T00:00:00Z", day: "2026-11-02", shares: { "1": 60, "2": 40 } },
-        { at: "2026-11-09T02:00:00Z", day: "2026-11-09", shares: { "1": 55, "2": 45 } },
-      ],
-    };
+    // The server builds both lists from the same runs, so a run is in `history` and in `weekHistory`.
+    const first = { at: "2026-11-02T00:00:00Z", day: "2026-11-02", shares: { "1": 60, "2": 40 } };
+    const last = { at: "2026-11-09T02:00:00Z", day: "2026-11-09", shares: { "1": 55, "2": 45 } };
+    state.data = { ...data, history: [first, last], weekHistory: [first, last] };
     state.isError = false;
     render(<InstructorChartsPanel {...props} outdated={false} />);
     expect(within(screen.getByRole("region", { name: "Share over time" })).getByText("Ana").closest("li")?.textContent).toContain("55.0%");
+  });
+
+  it("share over time with one day of history: the current-share view shows the same last numbers", () => {
+    const only = { at: "2026-11-09T02:00:00Z", day: "2026-11-09", shares: { "1": 55, "2": 45 } };
+    state.data = { ...data, history: [only], weekHistory: [only] };
+    state.isError = false;
+    render(<InstructorChartsPanel {...props} outdated={false} />);
+    const region = within(screen.getByRole("region", { name: "Share over time" }));
+    expect(region.getByText("Ana").closest("li")?.textContent).toContain("55.0%");
+    expect(region.getByText("Ben").closest("li")?.textContent).toContain("45.0%");
   });
 
   it("shows the activity calendar for the whole group, with last analyzed and the outdated note", () => {
