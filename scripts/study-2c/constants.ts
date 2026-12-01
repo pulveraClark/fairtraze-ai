@@ -1,0 +1,31 @@
+// Panel 2C, Stage 1 study constants. READ-ONLY STUDY: nothing in the app imports this folder.
+// Every number below is a STARTING GUESS with no source unless a comment says otherwise.
+// Change them here and re-run `npx tsx scripts/study-2c/run.ts`.
+
+/** Rule A. Weights by line structure. Categories follow UnifIDE (Cabiso et al. 2026); the exact numbers are the brief's. */
+export const LINE_STRUCTURE_WEIGHTS = {
+  definition: 2.0,      // function / class / interface / enum / def / method signature
+  control: 1.5,         // if / else / for / while / switch / case / try / catch / return / throw
+  literalAssign: 0.8,   // x = 5, name: "abc", flag = true
+  importOrComment: 0.3, // import lines, comment lines, doc-comment / docstring lines
+  other: 1.0,           // every other code line
+  empty: 0,             // blank, closing-only (}, ), ];), or no letter/digit at all
+} as const;
+
+/** Rule B. Starting guess, no source. */
+export const COMMIT_CAP_LINES = 400; // weighted lines of one commit counted in full
+export const OVER_CAP_FACTOR = 0.25; // share of the weighted lines beyond the cap that still counts
+export const DAY_CAP_LINES = 400;    // same cap per member per Manila day (sum of that day's commits)
+
+/** Rule C (Docs). Starting guess, no source. */
+export const DOCS_DAY_CAP_CHARS = 3000;   // weighted characters per member per Manila day counted in full
+export const DOCS_OVER_CAP_FACTOR = 0.25; // beyond the day cap
+export const DOCS_REPEAT_MIN_CHARS = 20;  // a paragraph shorter than this is never treated as "repeated"
+export const DOCS_HEADING_MAX_CHARS = 80; // a heading counts only up to this many characters
+export const DOCS_BLOCK_WEIGHTS = {
+  heading: 1.0, // only counts when body text follows it the same day, and is capped by DOCS_HEADING_MAX_CHARS
+  sentence: 1.0,
+  listItem: 0.7,
+  quoteCaptionBoilerplate: 0.3,
+  emptyRepeatedFormatOnly: 0,
+} as const;
