@@ -1,9 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import InstructorChartsPanel from "./InstructorCharts";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
 vi.mock("../../hooks/useChartData", () => ({ useChartDataQuery: () => state }));
+const board = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false, isError: false }));
+vi.mock("../../hooks/useGroupQueries", () => ({ useTaskBoardQuery: () => board }));
 
 const data = {
   sourceType: "COMBINED", analyzedAt: "2026-11-09T02:00:00Z", rulesOutdated: false, equalSharePct: 50, history: [], weekHistory: [],
@@ -13,6 +16,20 @@ const data = {
 const props = { open: true, onClose: () => {}, projectId: 4, analyzedAt: new Date(Date.now() - 2 * 3600_000).toISOString() };
 
 describe("InstructorChartsPanel", () => {
+  it("tasks per member: counts by status with an unassigned row, in its own group", async () => {
+    state.data = data; state.isError = false;
+    board.data = {
+      members: [{ userId: 1, name: "Ana" }, { userId: 2, name: "Ben" }],
+      tasks: [
+        { status: "DONE", assignedToUserId: 1 }, { status: "TODO", assignedToUserId: 1 }, { status: "IN_PROGRESS", assignedToUserId: 2 }, { status: "TODO", assignedToUserId: null },
+      ],
+    };
+    render(<InstructorChartsPanel {...props} outdated={false} />);
+    await userEvent.setup().click(within(screen.getByRole("navigation", { name: "Chart groups" })).getByRole("button", { name: "Tasks" }));
+    expect(screen.getByRole("img", { name: "Ana: To do 1 · In progress 0 · In review 0 · Done 1" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Unassigned: To do 1/ })).toBeTruthy();
+  });
+
   it("shows the activity calendar for the whole group, with last analyzed and the outdated note", () => {
     state.data = data; state.isError = false;
     render(<InstructorChartsPanel {...props} outdated />);

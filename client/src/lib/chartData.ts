@@ -91,3 +91,22 @@ export function stackBands(data: Pick<ChartDataDto, "members">, points: Readonly
     return band;
   });
 }
+
+// ── Tasks per member (chart 6) ───────────────────────────────────────────────────────────────────────
+export interface MemberTaskRow { label: string; values: Record<TaskStatus, number> }
+
+/** Tasks per assignee and status (planning data, never a score). Unassigned tasks get their own row when there are any. */
+export function countTasksByMember(
+  tasks: ReadonlyArray<{ status: TaskStatus; assignedToUserId: number | null }>,
+  members: ReadonlyArray<{ userId: number; name: string }>,
+): MemberTaskRow[] {
+  const blank = (): Record<TaskStatus, number> => ({ TODO: 0, IN_PROGRESS: 0, IN_REVIEW: 0, DONE: 0 });
+  const rows = members.map((m) => ({ id: m.userId as number | null, label: m.name, values: blank() }));
+  const unassigned = { id: null as number | null, label: "Unassigned", values: blank() };
+  for (const t of tasks) {
+    const row = rows.find((r) => r.id === t.assignedToUserId) ?? unassigned;
+    row.values[t.status] += 1;
+  }
+  const withUnassigned = Object.values(unassigned.values).some((n) => n > 0) ? [...rows, unassigned] : rows;
+  return withUnassigned.map(({ label, values }) => ({ label, values }));
+}
