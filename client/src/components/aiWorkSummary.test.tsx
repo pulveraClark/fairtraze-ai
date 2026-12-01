@@ -271,7 +271,7 @@ describe("AI button in Member contributions", () => {
     render(<Harness review={{ data: base, error: null, start: vi.fn() }} narrative={null} onGenerated={() => {}} />);
     const btn = screen.getByRole("button", { name: "Generate AI findings" });
     expect(btn.className).toContain("bg-white");
-    expect(btn.className).toContain("min-h-10");
+    expect(btn.className).toContain("min-h-9");
     expect(screen.getByText("Also updates the AI findings below.")).toBeTruthy();
     await userEvent.click(btn);
     expect((await screen.findByRole("button", { name: "Generating…" }) as HTMLButtonElement).disabled).toBe(true);

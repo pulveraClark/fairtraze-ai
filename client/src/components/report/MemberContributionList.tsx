@@ -92,27 +92,30 @@ export function MemberContributionList({ members, memberRoles, disputedMembers, 
             </p>
           )}
         </div>
-        <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto sm:justify-end">
-        {headerAction}
-        {generator && (
-          <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
-            {/* Always in the page, so a screen reader hears the change. Focus never moves. */}
-            <p role="status" aria-live="polite" className="sr-only">
-              {generator.announcement === "writing" ? "Writing AI findings" : generator.announcement === "updated" ? AI_UPDATED_TEXT : ""}
-            </p>
-            <button
-              type="button"
-              onClick={() => generator.generate(hasNarrative)}
-              disabled={running}
-              aria-busy={running}
-              className={`${BUTTON_SECONDARY} min-h-10`}
-            >
-              {running && <Spinner />}
-              {aiButtonLabel(running, hasNarrative)}
-            </button>
-            <p className="text-xs leading-normal text-slate-700 sm:text-right">{AI_BUTTON_NOTE}</p>
+        <div className="flex w-full flex-col gap-1 sm:w-auto sm:items-end">
+          {/* Buttons share one row (a column under 640px) and one size; the note sits under the whole group. */}
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-start">
+            {headerAction}
+            {generator && (
+              <>
+                {/* Always in the page, so a screen reader hears the change. Focus never moves. */}
+                <p role="status" aria-live="polite" className="sr-only">
+                  {generator.announcement === "writing" ? "Writing AI findings" : generator.announcement === "updated" ? AI_UPDATED_TEXT : ""}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => generator.generate(hasNarrative)}
+                  disabled={running}
+                  aria-busy={running}
+                  className={`${BUTTON_SECONDARY} w-full sm:w-auto`}
+                >
+                  {running && <Spinner />}
+                  {aiButtonLabel(running, hasNarrative)}
+                </button>
+              </>
+            )}
           </div>
-        )}
+          {generator && <p className="text-xs leading-normal text-slate-700 sm:text-right">{AI_BUTTON_NOTE}</p>}
         </div>
       </div>
       <ul className="divide-y divide-slate-200">
