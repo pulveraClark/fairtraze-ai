@@ -5,6 +5,7 @@ import { computeDocumentRawStats } from "../src/collab/editStats.js";
 import { computeDocumentTeamReport } from "@shared/documentScoring.js";
 import { prisma } from "../src/lib/prisma.js";
 import { createApp } from "../src/app.js";
+import { SCORING_RULES_VERSION } from "@shared/scoringRules.js";
 import { createUser, authHeaderFor, createClassSection, createAssignment, createProject, createMembership } from "./factories.js";
 
 vi.hoisted(() => { process.env.REQUEST_TIMING_LOG = "on"; });
@@ -68,7 +69,7 @@ async function saveGithubReport(projectId: number) {
   };
   return prisma.report.create({
     data: { projectId, gini: report.gini, teamHealth: report.teamHealth, generatedAt: GENERATED_AT,
-      content: JSON.stringify({ report, narrative: "Narrative text.", unmatchedLogins: ["ghost"], scoringRulesVersion: 4 }) },
+      content: JSON.stringify({ report, narrative: "Narrative text.", unmatchedLogins: ["ghost"], scoringRulesVersion: SCORING_RULES_VERSION }) },
   });
 }
 
@@ -77,7 +78,7 @@ async function saveDocsReport(projectId: number, documentId: number, users: { id
   const report = computeDocumentTeamReport(raw);
   return prisma.report.create({
     data: { projectId, gini: report.gini, teamHealth: report.teamHealth, generatedAt: GENERATED_AT,
-      content: JSON.stringify({ report, narrative: null, unmatchedLogins: [], scoringRulesVersion: 4, trigger: "auto" }) },
+      content: JSON.stringify({ report, narrative: null, unmatchedLogins: [], scoringRulesVersion: SCORING_RULES_VERSION, trigger: "auto" }) },
   });
 }
 

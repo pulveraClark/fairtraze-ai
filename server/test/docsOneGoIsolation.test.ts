@@ -12,7 +12,7 @@ const PATTERN = /oneGo|OneGo|docsOneGo/;
 
 describe("one-go hint isolation", () => {
   it("scoring rules version is the current one (the hint itself never bumps it)", () => {
-    expect(SCORING_RULES_VERSION).toBe(4);
+    expect(SCORING_RULES_VERSION).toBe(5);
   });
 
   it.each([

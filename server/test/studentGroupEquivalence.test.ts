@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import request from "supertest";
 import type { ScoredMember, TeamReport } from "@shared/types.js";
+import { SCORING_RULES_VERSION } from "@shared/scoringRules.js";
 import { prisma } from "../src/lib/prisma.js";
 import { createApp } from "../src/app.js";
 import { createUser, authHeaderFor, createClassSection, createAssignment, createProject, createMembership } from "./factories.js";
@@ -76,7 +77,7 @@ async function seed(sourceType: "GITHUB" | "COMBINED") {
       };
   await prisma.report.create({
     data: { projectId: project.id, gini: 0.4, teamHealth: "High Risk", generatedAt: GENERATED_AT,
-      content: JSON.stringify({ report, narrative: "The work is shared unevenly.", unmatchedLogins: [], scoringRulesVersion: 4, trigger: "manual" }) },
+      content: JSON.stringify({ report, narrative: "The work is shared unevenly.", unmatchedLogins: [], scoringRulesVersion: SCORING_RULES_VERSION, trigger: "manual" }) },
   });
   if (sourceType === "COMBINED") {
     const doc = await prisma.document.create({ data: { groupId: project.id } });
