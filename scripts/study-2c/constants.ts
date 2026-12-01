@@ -2,6 +2,24 @@
 // Every number below is a STARTING GUESS with no source unless a comment says otherwise.
 // Change them here and re-run `npx tsx scripts/study-2c/run.ts`.
 
+// ---- Grid, part 2 (run-grid.ts): honest heavy day (S8), Docs insert rule, honest long write (S9) ----
+// All of these are STARTING GUESSES, NO SOURCE.
+/** Docs insert rule: ONE insert event counts in full up to T characters, the rest at factor F. Uses only the insert's size. */
+export const DOCS_INSERT_T_OPTIONS = [1000, 1500, 3000] as const;
+export const DOCS_INSERT_F_DEFAULT = 0.25;
+export const DOCS_INSERT_F_LOW = 0.1;
+/** S8: about this many weighted lines of real code written honestly in one Manila day over HEAVY_DAY_COMMITS normal commits. */
+export const HEAVY_DAY_TARGET_WEIGHTED_LINES = 900;
+export const HEAVY_DAY_COMMITS = 5;
+/** S9: one member honestly types this many characters in one day, in insert events of at most HONEST_BURST_MAX_CHARS. */
+export const HONEST_LONG_WRITE_CHARS = 6000;
+export const HONEST_BURST_MAX_CHARS = 300;
+/** S6 / S6b size of the large paste (characters). */
+export const LARGE_INSERT_CHARS = 20000;
+/** "Normal work" must move no more than this many points. Honest work losing more than the cost limit is marked. */
+export const GRID_BALANCED_MAX_MOVE_POINTS = 1;
+export const HONEST_COST_MARK_POINTS = 3;
+
 /** Rule A. Weights by line structure. Categories follow UnifIDE (Cabiso et al. 2026); the exact numbers are the brief's. */
 export const LINE_STRUCTURE_WEIGHTS = {
   definition: 2.0,      // function / class / interface / enum / def / method signature

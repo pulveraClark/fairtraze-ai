@@ -13,7 +13,7 @@ import { EDIT_TYPE_WEIGHT, SUBSTANTIVE_MIN_CHARS } from "../../shared/src/editCl
 import type { RawMemberStats, RawDocumentMemberStats, TeamReport, ScoredMember, DocumentScoredMember } from "../../shared/src/types.js";
 import { classifyStructure, capCommitsAndDays, capDayOnly, applyCommentImportCap } from "./lineWeights.js";
 import { LINE_STRUCTURE_WEIGHTS, COMMENT_IMPORT_SHARE_CAP } from "./constants.js";
-import { adjustDocsInserts, type DocInsert } from "./docsRules.js";
+import { adjustDocsInserts, type DocInsert, type DocsOptions } from "./docsRules.js";
 
 export interface StudyFile { filename: string; status: "added" | "modified"; lines: string[]; deletions?: number }
 export interface StudyCommit { iso: string; files: StudyFile[] }
@@ -80,7 +80,7 @@ export function scoreGithub(members: GithubMember[], mode: Mode, deadline: numbe
   return { raw, report: computeTeamReport(raw, DEFAULT_WEIGHTS, DEFAULT_THRESHOLDS, deadline) };
 }
 
-export function docsRaw(m: DocsMember, mode: Mode): RawDocumentMemberStats {
+export function docsRaw(m: DocsMember, mode: Mode, opts?: DocsOptions): RawDocumentMemberStats {
   const total = m.inserts.reduce((s, i) => s + i.text.trim().length, 0);
   const common = { studentName: m.name, userId: m.userId, githubUsername: "", totalInsertedChars: total, totalDeletedChars: 0, selfDeletedChars: 0 };
   if (mode === "today") {
@@ -96,12 +96,12 @@ export function docsRaw(m: DocsMember, mode: Mode): RawDocumentMemberStats {
     }
     return { ...common, retainedChars: total, weightedRetainedChars: weighted, sessionCount: sessions.length, liveSessionCount: sessions.length, sessionDates: sessions, retainedCharsByDay: byDay };
   }
-  const a = adjustDocsInserts(m.inserts);
+  const a = adjustDocsInserts(m.inserts, opts);
   const counted = Object.values(a.countedCharsByDay).reduce((s, v) => s + v, 0);
   return { ...common, retainedChars: counted, weightedRetainedChars: a.weightedChars, sessionCount: a.sessionDates.length, liveSessionCount: a.sessionDates.length, sessionDates: a.sessionDates, retainedCharsByDay: a.countedCharsByDay };
 }
 
-export function scoreDocs(members: DocsMember[], mode: Mode, deadline: number): { raw: RawDocumentMemberStats[]; report: TeamReport<DocumentScoredMember> } {
-  const raw = members.map((m) => docsRaw(m, mode));
+export function scoreDocs(members: DocsMember[], mode: Mode, deadline: number, opts?: DocsOptions): { raw: RawDocumentMemberStats[]; report: TeamReport<DocumentScoredMember> } {
+  const raw = members.map((m) => docsRaw(m, mode, opts));
   return { raw, report: computeDocumentTeamReport(raw, undefined, DEFAULT_THRESHOLDS, deadline, undefined, 5) };
 }

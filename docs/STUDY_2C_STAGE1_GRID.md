@@ -92,3 +92,63 @@ Variants that keep the balanced team (S7) within 1 point: **V0, V1, V1c, V2, V2c
 - Check the S1 column too: an honest team should stay close to today. A smaller cap or smaller factor lowers how much a big commit can add, but also trims honest large commits.
 
 Nothing here changes any score in the app. Adopting a variant needs its own approval and a scoring-rules version bump.
+
+## Part 2. Cost to honest work
+
+### S8: honest heavy day (GitHub)
+
+Member D writes about 900 weighted lines of real code on one Manila day over 5 normal commits (functions, control flow, two with tests), after 4 light commits on earlier days. A, B and C work steadily. Nothing odd happens, so any drop is a cost to honest work. Cost = D's share today minus proposed, in points; marked when it is more than 3.
+
+D's heavy day: 925 weighted lines (structure weights x file weights, before commit impact).
+
+| Variant | D today -> proposed | Cost to honest work (points) | Flags (any member, proposed) | Gini today -> proposed (instructor only) |
+|---|---|---|---|---|
+| V0 | 27.2% -> 22.9% | 4.3 **(loses more than 3)** | none | 0.047 -> 0.047 |
+| V1 | 27.2% -> 22.9% | 4.3 **(loses more than 3)** | none | 0.047 -> 0.047 |
+| V1c | 27.2% -> 22.9% | 4.3 **(loses more than 3)** | none | 0.047 -> 0.047 |
+| V2 | 27.2% -> 21.8% | 5.4 **(loses more than 3)** | none | 0.047 -> 0.057 |
+| V2c | 27.2% -> 21.8% | 5.4 **(loses more than 3)** | none | 0.047 -> 0.057 |
+| V3 | 27.2% -> 21.8% | 5.4 **(loses more than 3)** | none | 0.047 -> 0.058 |
+| V3c | 27.2% -> 21.8% | 5.4 **(loses more than 3)** | none | 0.047 -> 0.058 |
+| V4 | 27.2% -> 20.5% | 6.7 **(loses more than 3)** | none | 0.047 -> 0.071 |
+| V4c | 27.2% -> 20.5% | 6.7 **(loses more than 3)** | none | 0.047 -> 0.071 |
+
+Flags today: none. **Cost to honest work per variant:** V0 4.3 (over 3), V1 4.3 (over 3), V1c 4.3 (over 3), V2 5.4 (over 3), V2c 5.4 (over 3), V3 5.4 (over 3), V3c 5.4 (over 3), V4 6.7 (over 3), V4c 6.7 (over 3).
+
+Variants where honest heavy work loses more than 3 points: **V0, V1, V1c, V2, V2c, V3, V3c, V4, V4c**.
+
+### Docs: the insert rule (one insert counts in full up to T characters, the rest at factor F; size only, no paste flag)
+
+Scenarios (member D, team of four): **S5** the same ~300-character paragraph pasted 40 times; **S6** one single insert of 20,000 characters; **S6b** the same 20,000 characters as 50 inserts of 400; **S9** D honestly types 6,000 characters in one day as 24 bursts of 250; **S7** balanced Docs team (control). Cells are D's share, today -> proposed. For S9 the cost is D's share today minus proposed, in points.
+
+The honest-long-write limit is 300 characters per insert event (S9 uses 250).
+
+#### Without the per-day cap (repeat rule, block weights and the insert rule only)
+
+| Variant | S5 repeated | S6 one 20,000 insert | S6b same text, 50 inserts | S9 honest 6,000 | S9 cost (points) | S7 balanced: largest move (points) | S7 within 1 point? |
+|---|---|---|---|---|---|---|---|
+| **I0** no insert rule | 30.0% -> 13.3% | 34.9% -> 34.9% | 34.9% -> 34.9% | 26.7% -> 26.6% | 0.1 | 0.0 | **Yes** |
+| **I1** T=1000, F=0.25 | 30.0% -> 13.3% | 34.9% -> 24.6% | 34.9% -> 34.9% | 26.7% -> 26.6% | 0.1 | 0.0 | **Yes** |
+| **I2** T=1500, F=0.25 | 30.0% -> 13.3% | 34.9% -> 25.1% | 34.9% -> 34.9% | 26.7% -> 26.6% | 0.1 | 0.0 | **Yes** |
+| **I3** T=3000, F=0.25 | 30.0% -> 13.3% | 34.9% -> 26.5% | 34.9% -> 34.9% | 26.7% -> 26.6% | 0.1 | 0.0 | **Yes** |
+| **I4** T=1500, F=0.1 | 30.0% -> 13.3% | 34.9% -> 20.8% | 34.9% -> 34.9% | 26.7% -> 26.6% | 0.1 | 0.0 | **Yes** |
+
+**Cost to honest work (S9) per variant:** I0 0.1, I1 0.1, I2 0.1, I3 0.1, I4 0.1. No variant makes honest long writing lose more than 3 points.
+
+#### With the per-day cap (3,000 characters in full, then 25%: the Stage 1 Docs proposal)
+
+| Variant | S5 repeated | S6 one 20,000 insert | S6b same text, 50 inserts | S9 honest 6,000 | S9 cost (points) | S7 balanced: largest move (points) | S7 within 1 point? |
+|---|---|---|---|---|---|---|---|
+| **I0** no insert rule | 30.0% -> 13.3% | 34.9% -> 26.5% | 34.9% -> 26.5% | 26.7% -> 23.2% | 3.5 **(loses more than 3)** | 0.0 | **Yes** |
+| **I1** T=1000, F=0.25 | 30.0% -> 13.3% | 34.9% -> 21.4% | 34.9% -> 26.5% | 26.7% -> 23.2% | 3.5 **(loses more than 3)** | 0.0 | **Yes** |
+| **I2** T=1500, F=0.25 | 30.0% -> 13.3% | 34.9% -> 21.6% | 34.9% -> 26.5% | 26.7% -> 23.2% | 3.5 **(loses more than 3)** | 0.0 | **Yes** |
+| **I3** T=3000, F=0.25 | 30.0% -> 13.3% | 34.9% -> 22.1% | 34.9% -> 26.5% | 26.7% -> 23.2% | 3.5 **(loses more than 3)** | 0.0 | **Yes** |
+| **I4** T=1500, F=0.1 | 30.0% -> 13.3% | 34.9% -> 20.3% | 34.9% -> 26.5% | 26.7% -> 23.2% | 3.5 **(loses more than 3)** | 0.0 | **Yes** |
+
+**Cost to honest work (S9) per variant:** I0 3.5, I1 3.5, I2 3.5, I3 3.5, I4 3.5. Honest work loses more than 3 points under: **I0, I1, I2, I3, I4**.
+
+**What a size-only rule cannot stop.** The insert rule looks at one insert event at a time, so text pasted in pieces under T slips through (S6b under I2 without the day cap: D at 34.9% against 25.1% for the same text pasted at once, and 34.9% with no rule); the only rule here that limits the pieces is the per-day cap (S6b with the day cap alone: 26.5%), but the day cap also trims an honest long day (S9 with the day cap alone: D 26.7% -> 23.2%, a cost of 3.5 points). So the day cap does the stopping and the insert rule only helps against one big paste (S6: 34.9% with no rule, 25.1% under I2).
+
+Note on Stage 1 scenario 6: its text says about 20,000 characters, but its data is about 27,000 characters (50 inserts of about 540). The Stage 1 numbers are right for that data; the Stage 1 setup line is corrected, and scenario 6 here uses exactly 20,000.
+
+Nothing here changes any score in the app. Adopting any rule needs its own approval and a scoring-rules version bump.

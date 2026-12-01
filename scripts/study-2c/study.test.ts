@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { classifyStructure, capWithDiminishingReturns, capCommitsAndDays, capDayOnly, applyCommentImportCap } from "./lineWeights.js";
-import { adjustDocsInserts, normalizeText, type DocInsert } from "./docsRules.js";
+import { adjustDocsInserts, normalizeText, applyInsertRule, type DocInsert } from "./docsRules.js";
+import { analysisDayOf } from "../../shared/src/analysisDay.js";
 import { commitValue, scoreGithub } from "./engine.js";
-import { buildScenarios, DEADLINE } from "./synthetic.js";
+import { buildScenarios, buildGridScenarios, DEADLINE } from "./synthetic.js";
 import { VARIANTS } from "./gridVariants.js";
-import { COMMENT_IMPORT_SHARE_CAP } from "./constants.js";
+import { COMMENT_IMPORT_SHARE_CAP, HEAVY_DAY_COMMITS, HONEST_BURST_MAX_CHARS, HONEST_LONG_WRITE_CHARS } from "./constants.js";
 import { COMMIT_CAP_LINES, OVER_CAP_FACTOR, DOCS_DAY_CAP_CHARS } from "./constants.js";
 
 describe("cap math", () => {
@@ -196,5 +197,67 @@ describe("grid regression", () => {
       const b = scoreGithub(s.github!, "proposed", DEADLINE, false, v0).report.members[3].contributionShare;
       expect(b).toBe(a);
     }
+  });
+});
+
+describe("Docs insert rule (grid part 2)", () => {
+  const ins2 = (text: string, iso = "2026-11-10T02:00:00Z", day = "2026-11-10"): DocInsert => ({ day, iso, block: "sentence", text });
+  const uniq = (n: number, tag: string) => Array.from({ length: Math.ceil(n / 10) }, (_, i) => `${tag}${i}`.padEnd(10, "x")).join("").slice(0, n);
+  const off = { dayCap: false } as const;
+
+  it("an insert under or at T counts in full", () => {
+    expect(applyInsertRule(900, 1000, 0.25)).toBe(900);
+    expect(applyInsertRule(1000, 1000, 0.25)).toBe(1000);
+  });
+  it("beyond T counts at factor F (20,000 with T=1500)", () => {
+    expect(applyInsertRule(20000, 1500, 0.25)).toBe(1500 + 18500 * 0.25);
+    expect(applyInsertRule(20000, 1500, 0.1)).toBeCloseTo(1500 + 18500 * 0.1);
+  });
+  it("uses only the size, not the text", () => {
+    const a = adjustDocsInserts([ins2(uniq(5000, "a"))], { ...off, insertFullChars: 1500, insertFactor: 0.25 });
+    const b = adjustDocsInserts([ins2(uniq(5000, "b"))], { ...off, insertFullChars: 1500, insertFactor: 0.25 });
+    expect(a.weightedChars).toBe(b.weightedChars);
+    expect(a.weightedChars).toBe(1500 + 3500 * 0.25);
+  });
+  it("24 honest bursts of 250 are not discounted by the insert rule", () => {
+    const bursts = Array.from({ length: 24 }, (_, i) => ins2(uniq(250, `h${i}_`)));
+    const a = adjustDocsInserts(bursts, { ...off, insertFullChars: 1000, insertFactor: 0.1 });
+    expect(a.weightedChars).toBe(6000);
+  });
+  it("the same text pasted in 50 pieces of 400 evades a size-only rule (documented limit)", () => {
+    const pieces = Array.from({ length: 50 }, (_, i) => ins2(uniq(400, `p${i}_`)));
+    const a = adjustDocsInserts(pieces, { ...off, insertFullChars: 1000, insertFactor: 0.25 });
+    expect(a.weightedChars).toBe(20000);
+  });
+  it("with no options it equals the Stage 1 proposal (regression)", () => {
+    const x = [ins2(uniq(5000, "z"))];
+    expect(adjustDocsInserts(x).weightedChars).toBe(adjustDocsInserts(x, { dayCap: true }).weightedChars);
+    expect(adjustDocsInserts(x).weightedChars).toBe(3000 + 2000 * 0.25);
+  });
+  it("dayCap:false removes the per-day limit", () => {
+    expect(adjustDocsInserts([ins2(uniq(5000, "z"))], { dayCap: false }).weightedChars).toBe(5000);
+  });
+});
+
+describe("grid part 2 scenario data", () => {
+  const g = buildGridScenarios();
+  it("S8: five commits on one Manila day with about 900 weighted lines", () => {
+    const day = g.s8[g.subject].commits.slice(-HEAVY_DAY_COMMITS);
+    expect(day).toHaveLength(5);
+    expect(new Set(day.map((c) => analysisDayOf(c.iso))).size).toBe(1);
+    const weighted = day.reduce((s, c) => s + commitValue(c, "proposed").raw, 0);
+    expect(weighted).toBeGreaterThan(850);
+    expect(weighted).toBeLessThan(950);
+  });
+  it("S9: 6,000 characters in inserts of at most 300 characters", () => {
+    const bursts = g.s9[g.subject].inserts.slice(-24);
+    expect(bursts.every((i) => i.text.length <= HONEST_BURST_MAX_CHARS)).toBe(true);
+    expect(bursts.reduce((s, i) => s + i.text.length, 0)).toBe(HONEST_LONG_WRITE_CHARS);
+  });
+  it("S6 is one 20,000-character insert, S6b the same text in 50 inserts", () => {
+    const one = g.s6[g.subject].inserts.at(-1)!;
+    expect(one.text.length).toBe(20000);
+    const pieces = g.s6b[g.subject].inserts.slice(-50);
+    expect(pieces.map((p) => p.text).join("")).toBe(one.text);
   });
 });

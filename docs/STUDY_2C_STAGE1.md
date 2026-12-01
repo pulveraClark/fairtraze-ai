@@ -151,7 +151,7 @@ The Gini value rises from 0.062 to 0.131. This is the fix working: the team look
 
 ## Scenario 6: Docs: one very large insert
 
-*Setup:* D wrote 2 short sessions, then inserted about 20,000 characters of different text at once (one sitting).
+*Setup:* D wrote 2 short sessions, then inserted about 27,000 characters of different text in one sitting (50 inserts of about 540 characters; the grid's scenario 6 uses exactly 20,000).
 
 **Shares (Docs)**
 

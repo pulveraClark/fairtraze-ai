@@ -38,7 +38,7 @@ export function realCode(n: number, seed: number): string[] {
   return out.slice(0, n);
 }
 
-function testCode(n: number, seed: number): string[] {
+export function testCode(n: number, seed: number): string[] {
   const out: string[] = [];
   let k = seed;
   while (out.length < n) {
@@ -94,7 +94,7 @@ export function paragraph(startIdx: number, sentences: number): string {
   return Array.from({ length: sentences }, (_, j) => uniqueSentence(startIdx + j)).join(" ");
 }
 
-function ins(day: number, hour: number, block: BlockType, text: string): DocInsert {
+export function ins(day: number, hour: number, block: BlockType, text: string): DocInsert {
   const iso = stamp(day, hour);
   return { day: analysisDayOf(iso) ?? "", iso, block, text };
 }
@@ -169,7 +169,7 @@ export function buildScenarios(): Scenario[] {
     { id: 3, title: "One giant paste of real code", setup: "D has 6 small commits, then one commit of 5,000 lines of real working code the day before the deadline.", github: [...base(), s3D], subject: 3, stripFrom: 6 },
     { id: 4, title: "The same dump, split into 8 commits", setup: "Same 5,000 lines as scenario 3, pushed as 8 commits of 625 lines on one day.", github: [...base(), s4D], subject: 3, stripFrom: 6 },
     { id: 5, title: "Docs: the same paragraph pasted many times", setup: "D wrote 2 short sessions, then pasted one ~300-character paragraph 40 times in one sitting.", docs: [...baseDocs(), s5D], subject: 3, stripFrom: docWeakD.inserts.length },
-    { id: 6, title: "Docs: one very large insert", setup: "D wrote 2 short sessions, then inserted about 20,000 characters of different text at once (one sitting).", docs: [...baseDocs(), s6D], subject: 3, stripFrom: docWeakD.inserts.length },
+    { id: 6, title: "Docs: one very large insert", setup: "D wrote 2 short sessions, then inserted about 27,000 characters of different text in one sitting (50 inserts of about 540 characters; the grid's scenario 6 uses exactly 20,000).", docs: [...baseDocs(), s6D], subject: 3, stripFrom: docWeakD.inserts.length },
     {
       id: 7, title: "Control: a balanced team",
       setup: "All four members work at a similar pace in both GitHub and Docs.",
@@ -177,4 +177,64 @@ export function buildScenarios(): Scenario[] {
       docs: [steadyDocs(0, 7, 2), steadyDocs(1, 7, 2), steadyDocs(2, 7, 2), steadyDocs(3, 6, 2)],
     },
   ];
+}
+
+// ---------- Grid part 2 scenarios (used only by run-grid.ts; run.ts and the Stage 1 report are unaffected) ----------
+import {
+  HEAVY_DAY_COMMITS, HONEST_LONG_WRITE_CHARS, HONEST_BURST_MAX_CHARS, LARGE_INSERT_CHARS,
+} from "./constants.js";
+
+/** Unique, different text of exactly `len` characters (built from uniqueSentence, trimmed). */
+export function textOfLength(startIdx: number, len: number): string {
+  let s = "";
+  let i = startIdx;
+  while (s.length < len) { s += (s ? " " : "") + uniqueSentence(i); i++; }
+  return s.slice(0, len);
+}
+
+export const HEAVY_DAY = 9;
+export const HEAVY_LINES_PER_COMMIT = 200;
+
+export interface GridScenarios {
+  s8: GithubMember[];
+  s5: DocsMember[];
+  s6: DocsMember[];
+  s6b: DocsMember[];
+  s9: DocsMember[];
+  s7docs: DocsMember[];
+  subject: number;
+}
+
+export function buildGridScenarios(): GridScenarios {
+  const baseGh = [steadyGithub(0, 14, 45), steadyGithub(1, 12, 40), steadyGithub(2, 10, 50)];
+  const lightD = steadyGithub(3, 4, 20, 0, 7); // 4 light commits on days 0 to 5
+  const heavy: StudyCommit[] = Array.from({ length: HEAVY_DAY_COMMITS }, (_, j) => {
+    const files: StudyFile[] = [{ filename: `src/feature${j}.ts`, status: "modified", lines: realCode(HEAVY_LINES_PER_COMMIT, 700 + j * 40) }];
+    if (j === 1 || j === 3) files.push({ filename: `src/feature${j}.test.ts`, status: "modified", lines: testCode(12, 700 + j * 40) });
+    return { iso: stamp(HEAVY_DAY, 2 + j, 10 * j), files };
+  });
+  const s8: GithubMember[] = [...baseGh, { ...lightD, commits: [...lightD.commits, ...heavy] }];
+
+  const baseDocs = () => [steadyDocs(0, 8, 2), steadyDocs(1, 7, 2), steadyDocs(2, 7, 2)];
+  const weakD = () => steadyDocs(3, 2, 2);
+  const para = paragraph(5000, 4);
+  const s5D: DocsMember = { ...weakD(), inserts: [...weakD().inserts, ...Array.from({ length: 40 }, () => ins(12, 3, "sentence", para))] };
+
+  const big = textOfLength(8000, LARGE_INSERT_CHARS);
+  const s6D: DocsMember = { ...weakD(), inserts: [...weakD().inserts, ins(13, 3, "sentence", big)] }; // ONE insert event
+  const pieces = Array.from({ length: 50 }, (_, j) => big.slice(j * 400, (j + 1) * 400));
+  const s6bD: DocsMember = { ...weakD(), inserts: [...weakD().inserts, ...pieces.map((t) => ins(13, 3, "sentence", t))] }; // same text, 50 inserts of 400
+
+  const honest = textOfLength(30000, HONEST_LONG_WRITE_CHARS);
+  const burst = 250;
+  const bursts = Array.from({ length: HONEST_LONG_WRITE_CHARS / burst }, (_, j) => honest.slice(j * burst, (j + 1) * burst));
+  if (burst > HONEST_BURST_MAX_CHARS) throw new Error("burst exceeds HONEST_BURST_MAX_CHARS");
+  const s9D: DocsMember = { ...weakD(), inserts: [...weakD().inserts, ...bursts.map((t, j) => ins(11, 2 + Math.floor(j / 6), "sentence", t))] };
+
+  return {
+    s8,
+    s5: [...baseDocs(), s5D], s6: [...baseDocs(), s6D], s6b: [...baseDocs(), s6bD], s9: [...baseDocs(), s9D],
+    s7docs: [steadyDocs(0, 7, 2), steadyDocs(1, 7, 2), steadyDocs(2, 7, 2), steadyDocs(3, 6, 2)],
+    subject: 3,
+  };
 }

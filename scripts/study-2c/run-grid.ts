@@ -4,10 +4,13 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import type { Flag } from "../../shared/src/types.js";
-import { buildScenarios, DEADLINE } from "./synthetic.js";
-import { scoreGithub, type GithubMember } from "./engine.js";
+import { buildScenarios, buildGridScenarios, DEADLINE } from "./synthetic.js";
+import { scoreGithub, scoreDocs, commitValue, type GithubMember, type DocsMember } from "./engine.js";
 import { VARIANTS, BALANCED_MAX_MOVE_POINTS } from "./gridVariants.js";
-import { COMMENT_IMPORT_SHARE_CAP } from "./constants.js";
+import {
+  COMMENT_IMPORT_SHARE_CAP, HEAVY_DAY_TARGET_WEIGHTED_LINES, HEAVY_DAY_COMMITS, HONEST_COST_MARK_POINTS, HONEST_BURST_MAX_CHARS,
+  DOCS_INSERT_T_OPTIONS, DOCS_INSERT_F_DEFAULT, DOCS_INSERT_F_LOW, GRID_BALANCED_MAX_MOVE_POINTS,
+} from "./constants.js";
 
 const IDS = [1, 2, 3, 4, 7];
 const D = 3;
@@ -113,6 +116,72 @@ if (pool.length > 0) {
 }
 md.push("- Check the S1 column too: an honest team should stay close to today. A smaller cap or smaller factor lowers how much a big commit can add, but also trims honest large commits.", "");
 md.push("Nothing here changes any score in the app. Adopting a variant needs its own approval and a scoring-rules version bump.", "");
+
+// ======================= Part 2: honest heavy day (S8) and Docs insert rule (S5, S6, S6b, S9, S7) =======================
+const G = buildGridScenarios();
+const costMark = (cost: number) => (cost > HONEST_COST_MARK_POINTS ? " **(loses more than 3)**" : "");
+
+md.push("## Part 2. Cost to honest work", "");
+md.push("### S8: honest heavy day (GitHub)", "");
+md.push(`Member D writes about ${HEAVY_DAY_TARGET_WEIGHTED_LINES} weighted lines of real code on one Manila day over ${HEAVY_DAY_COMMITS} normal commits (functions, control flow, two with tests), after 4 light commits on earlier days. A, B and C work steadily. Nothing odd happens, so any drop is a cost to honest work. Cost = D's share today minus proposed, in points; marked when it is more than ${HONEST_COST_MARK_POINTS}.`, "");
+const heavyDayWeighted = G.s8[G.subject].commits.slice(-HEAVY_DAY_COMMITS).reduce((s, c) => s + commitValue(c, "proposed").raw, 0);
+md.push(`D's heavy day: ${Math.round(heavyDayWeighted)} weighted lines (structure weights x file weights, before commit impact).`, "");
+md.push("| Variant | D today -> proposed | Cost to honest work (points) | Flags (any member, proposed) | Gini today -> proposed (instructor only) |", "|---|---|---|---|---|");
+const s8t = scoreGithub(G.s8, "today", DEADLINE);
+const s8names = G.s8.map((m) => m.name);
+const s8costs: { id: string; cost: number }[] = [];
+for (const v of VARIANTS) {
+  const p = scoreGithub(G.s8, "proposed", DEADLINE, false, v);
+  const cost = (s8t.report.members[D].contributionShare - p.report.members[D].contributionShare) * 100;
+  s8costs.push({ id: v.id, cost });
+  md.push(`| ${v.id} | ${pct(s8t.report.members[D].contributionShare)}% -> ${pct(p.report.members[D].contributionShare)}% | ${cost.toFixed(1)}${costMark(cost)} | ${flagText(p.report.members.map((m) => m.flags), s8names)} | ${s8t.report.gini.toFixed(3)} -> ${p.report.gini.toFixed(3)} |`);
+}
+md.push("", `Flags today: ${flagText(s8t.report.members.map((m) => m.flags), s8names)}. **Cost to honest work per variant:** ${s8costs.map((c) => `${c.id} ${c.cost.toFixed(1)}${c.cost > HONEST_COST_MARK_POINTS ? " (over 3)" : ""}`).join(", ")}.`, "");
+const over8 = s8costs.filter((c) => c.cost > HONEST_COST_MARK_POINTS).map((c) => c.id);
+md.push(over8.length ? `Variants where honest heavy work loses more than ${HONEST_COST_MARK_POINTS} points: **${over8.join(", ")}**.` : `No variant makes honest heavy work lose more than ${HONEST_COST_MARK_POINTS} points.`, "");
+
+md.push("### Docs: the insert rule (one insert counts in full up to T characters, the rest at factor F; size only, no paste flag)", "");
+md.push("Scenarios (member D, team of four): **S5** the same ~300-character paragraph pasted 40 times; **S6** one single insert of 20,000 characters; **S6b** the same 20,000 characters as 50 inserts of 400; **S9** D honestly types 6,000 characters in one day as 24 bursts of 250; **S7** balanced Docs team (control). Cells are D's share, today -> proposed. For S9 the cost is D's share today minus proposed, in points.", "");
+md.push(`The honest-long-write limit is ${HONEST_BURST_MAX_CHARS} characters per insert event (S9 uses 250).`, "");
+
+interface DocVar { id: string; label: string; T: number | null; F: number }
+const DOC_VARS: DocVar[] = [
+  { id: "I0", label: "no insert rule", T: null, F: 1 },
+  ...DOCS_INSERT_T_OPTIONS.map((T, i): DocVar => ({ id: `I${i + 1}`, label: `T=${T}, F=${DOCS_INSERT_F_DEFAULT}`, T, F: DOCS_INSERT_F_DEFAULT })),
+  { id: "I4", label: `T=1500, F=${DOCS_INSERT_F_LOW}`, T: 1500, F: DOCS_INSERT_F_LOW },
+];
+
+function docsCell(members: DocsMember[], dv: DocVar, dayCap: boolean) {
+  const opts = { insertFullChars: dv.T ?? undefined, insertFactor: dv.T === null ? undefined : dv.F, dayCap };
+  const t = scoreDocs(members, "today", DEADLINE);
+  const p = scoreDocs(members, "proposed", DEADLINE, opts);
+  const flagsMoved = p.report.members.some((m, i) => (m.flags.includes("free-rider") || m.flags.includes("inactive") || m.flags.includes("overload")) !== (t.report.members[i].flags.includes("free-rider") || t.report.members[i].flags.includes("inactive") || t.report.members[i].flags.includes("overload")));
+  const maxMove = Math.max(...p.report.members.map((m, i) => Math.abs(m.contributionShare - t.report.members[i].contributionShare))) * 100;
+  return { today: t.report.members[D].contributionShare, prop: p.report.members[D].contributionShare, flagsMoved, maxMove, giniT: t.report.gini, giniP: p.report.gini };
+}
+
+for (const dayCap of [false, true]) {
+  md.push(`#### ${dayCap ? "With the per-day cap (3,000 characters in full, then 25%: the Stage 1 Docs proposal)" : "Without the per-day cap (repeat rule, block weights and the insert rule only)"}`, "");
+  md.push("| Variant | S5 repeated | S6 one 20,000 insert | S6b same text, 50 inserts | S9 honest 6,000 | S9 cost (points) | S7 balanced: largest move (points) | S7 within 1 point? |", "|---|---|---|---|---|---|---|---|");
+  const costs: { id: string; cost: number }[] = [];
+  for (const dv of DOC_VARS) {
+    const c5 = docsCell(G.s5, dv, dayCap), c6 = docsCell(G.s6, dv, dayCap), c6b = docsCell(G.s6b, dv, dayCap), c9 = docsCell(G.s9, dv, dayCap), c7 = docsCell(G.s7docs, dv, dayCap);
+    const cost = (c9.today - c9.prop) * 100;
+    costs.push({ id: dv.id, cost });
+    const f = (c: ReturnType<typeof docsCell>) => `${pct(c.today)}% -> ${pct(c.prop)}%`;
+    md.push(`| **${dv.id}** ${dv.label} | ${f(c5)} | ${f(c6)} | ${f(c6b)} | ${f(c9)} | ${cost.toFixed(1)}${costMark(cost)} | ${c7.maxMove.toFixed(1)} | ${c7.maxMove <= GRID_BALANCED_MAX_MOVE_POINTS ? "**Yes**" : "No"} |`);
+  }
+  const over = costs.filter((c) => c.cost > HONEST_COST_MARK_POINTS).map((c) => c.id);
+  md.push("", `**Cost to honest work (S9) per variant:** ${costs.map((c) => `${c.id} ${c.cost.toFixed(1)}`).join(", ")}. ${over.length ? `Honest work loses more than ${HONEST_COST_MARK_POINTS} points under: **${over.join(", ")}**.` : `No variant makes honest long writing lose more than ${HONEST_COST_MARK_POINTS} points.`}`, "");
+}
+
+// Plain sentence on what a size-only rule cannot stop (numbers read from the run).
+const n0 = docsCell(G.s6, DOC_VARS[0], false), n0b = docsCell(G.s6b, DOC_VARS[0], false);
+const i2 = DOC_VARS[2];
+const a = docsCell(G.s6, i2, false), ab = docsCell(G.s6b, i2, false), dcOnly = docsCell(G.s6b, DOC_VARS[0], true), dc9 = docsCell(G.s9, DOC_VARS[0], true);
+md.push("**What a size-only rule cannot stop.** The insert rule looks at one insert event at a time, so text pasted in pieces under T slips through (S6b under I2 without the day cap: D at " + pct(ab.prop) + "% against " + pct(a.prop) + "% for the same text pasted at once, and " + pct(n0b.prop) + "% with no rule); the only rule here that limits the pieces is the per-day cap (S6b with the day cap alone: " + pct(dcOnly.prop) + "%), but the day cap also trims an honest long day (S9 with the day cap alone: D " + pct(dc9.today) + "% -> " + pct(dc9.prop) + "%, a cost of " + ((dc9.today - dc9.prop) * 100).toFixed(1) + " points). So the day cap does the stopping and the insert rule only helps against one big paste (S6: " + pct(n0.prop) + "% with no rule, " + pct(a.prop) + "% under I2).", "");
+md.push("Note on Stage 1 scenario 6: its text says about 20,000 characters, but its data is about 27,000 characters (50 inserts of about 540). The Stage 1 numbers are right for that data; the Stage 1 setup line is corrected, and scenario 6 here uses exactly 20,000.", "");
+md.push("Nothing here changes any score in the app. Adopting any rule needs its own approval and a scoring-rules version bump.", "");
 
 const text = md.join("\n");
 const out = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/STUDY_2C_STAGE1_GRID.md");

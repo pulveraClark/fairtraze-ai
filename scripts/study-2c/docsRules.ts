@@ -39,7 +39,20 @@ export interface DocsAdjusted {
  * same member follows it the same day, and only up to DOCS_HEADING_MAX_CHARS. Block weights apply, then the
  * per-day cap (full up to DOCS_DAY_CAP_CHARS, the rest at DOCS_OVER_CAP_FACTOR).
  */
-export function adjustDocsInserts(inserts: readonly DocInsert[]): DocsAdjusted {
+export interface DocsOptions {
+  /** Insert rule (grid only): one insert counts in full up to this many characters, the rest at insertFactor. Size only, no paste flag. */
+  insertFullChars?: number;
+  insertFactor?: number;
+  /** false switches the per-day cap off (grid only). Default true = the Stage 1 proposal. */
+  dayCap?: boolean;
+}
+
+/** The insert rule on its own: characters that count for ONE insert of `chars` characters. */
+export function applyInsertRule(chars: number, fullChars: number, factor: number): number {
+  return chars <= fullChars ? chars : fullChars + (chars - fullChars) * factor;
+}
+
+export function adjustDocsInserts(inserts: readonly DocInsert[], opts: DocsOptions = {}): DocsAdjusted {
   const seen = new Set<string>();
   const byDay = new Map<string, number>();
   const counted: Record<string, number> = {};
@@ -56,6 +69,7 @@ export function adjustDocsInserts(inserts: readonly DocInsert[]): DocsAdjusted {
       const bodyFollows = inserts.slice(i + 1).some((n) => n.day === ins.day && n.block !== "heading" && n.text.trim().length > 0);
       chars = bodyFollows ? Math.min(chars, DOCS_HEADING_MAX_CHARS) : 0;
     }
+    if (chars > 0 && opts.insertFullChars !== undefined) chars = applyInsertRule(chars, opts.insertFullChars, opts.insertFactor ?? 1);
     if (chars > 0) {
       counted[ins.day] = (counted[ins.day] ?? 0) + chars;
       byDay.set(ins.day, (byDay.get(ins.day) ?? 0) + chars * blockWeight(ins.block));
@@ -67,7 +81,7 @@ export function adjustDocsInserts(inserts: readonly DocInsert[]): DocsAdjusted {
   let beforeDayCap = 0;
   for (const v of byDay.values()) {
     beforeDayCap += v;
-    weightedChars += capWithDiminishingReturns(v, DOCS_DAY_CAP_CHARS, DOCS_OVER_CAP_FACTOR);
+    weightedChars += opts.dayCap === false ? v : capWithDiminishingReturns(v, DOCS_DAY_CAP_CHARS, DOCS_OVER_CAP_FACTOR);
   }
   return { weightedChars, countedCharsByDay: counted, sessionDates, repeatedChars, beforeDayCap };
 }
