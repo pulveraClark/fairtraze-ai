@@ -3,7 +3,7 @@ import { HISTORY_HINT } from "../lib/docActionHints";
 import { AppFooter } from "../components/AppFooter";
 import { BUTTON_SECONDARY_COMPACT } from "../components/ui/styles";
 import { classCrumb } from "../lib/classLabel";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LastAnalyzed } from "../components/LastAnalyzed";
 import { useQueryClient } from "@tanstack/react-query";
 import { Breadcrumbs } from "../components/layout/Breadcrumbs";
@@ -52,6 +52,8 @@ import { NextStepLine } from "../components/NextStepLine";
 import { deriveSetupProgress, setupCardVisible, setupGateVisible } from "../lib/groupSetup";
 import { nextStepText } from "../lib/nextStep";
 import { LeaderTeamCard, type LeaderTeamMember } from "../components/LeaderTeamCard";
+import { ChartsButton } from "../components/charts/ChartsButton";
+import { useChartsPanel } from "../hooks/useChartsPanel";
 import { StudentTeamCheck, hasStudentCheck } from "../components/StudentTeamCheck";
 import { OpenWorkSummary } from "../components/report/OpenWorkSummary";
 import { summaryFor } from "../lib/aiReview";
@@ -245,6 +247,8 @@ const FUNCTIONAL_ROLE_META: Record<string, { label: string; activeClass: string;
   DOCUMENTATION: { label: "Documentation", activeClass: "bg-teal-50 border-teal-300 text-teal-700",        inactiveClass: "bg-white border-slate-200 text-slate-600 hover:border-teal-300 hover:text-teal-600" },
 };
 
+const LeaderChartsPanel = lazy(() => import("../components/charts/LeaderCharts"));
+
 export function StudentGroupPage({ projectId }: { projectId: number }) {
   const { token, user } = useAuth();
   const { navigate }    = useRouter();
@@ -282,6 +286,8 @@ export function StudentGroupPage({ projectId }: { projectId: number }) {
   );
 
   // null = no ?tab= in the link: the first tab for this project (FairTraze Docs for students) is shown.
+  const charts = useChartsPanel();
+  const chartsBtn = useRef<HTMLButtonElement>(null);
   const [activeTab, setActiveTab] = useState<Tab | null>(() => tabFromSearch(window.location.search));
   // A task notification links here with ?tab=tasks&task=<id> to open that task's panel.
   const initialTaskId = useMemo(() => {
@@ -898,7 +904,20 @@ export function StudentGroupPage({ projectId }: { projectId: number }) {
                     flagsMuted={report.dataConfidence === "low"}
                     ai={ai.data}
                     onOpenMember={(id, el) => { memberOpener.current = el; setOpenMemberId(id); }}
+                    headerAction={isLeader && !report.noActivity ? <ChartsButton ref={chartsBtn} onClick={charts.openPanel} expanded={charts.open} /> : undefined}
                   />
+                )}
+                {isLeader && report.team && charts.open && (
+                  <Suspense fallback={null}>
+                    <LeaderChartsPanel
+                      open
+                      onClose={charts.closePanel}
+                      restoreFocusTo={chartsBtn.current}
+                      projectId={project.id}
+                      analyzedAt={report.analyzedAt}
+                      outdated={!!data.rulesOutdated}
+                    />
+                  </Suspense>
                 )}
 
                 {/* Team overview: the evenness line (the label itself is the header pill, shown once), the leader's team-level AI text and instructions check, then when it was analyzed */}

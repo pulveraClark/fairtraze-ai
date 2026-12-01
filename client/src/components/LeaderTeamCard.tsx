@@ -56,8 +56,10 @@ function RowLead({ open, name, children }: { open?: (opener: HTMLElement) => voi
 }
 
 /** Leader-only team view. The server only sends `team` to the group's leader. */
-export function LeaderTeamCard({ team, sourceType, blend, noActivity = false, flagsMuted = false, currentUserId, onOpenMember, ai }: {
+export function LeaderTeamCard({ team, sourceType, blend, noActivity = false, flagsMuted = false, currentUserId, onOpenMember, ai, headerAction }: {
   team: LeaderTeamMember[]; sourceType: string; noActivity?: boolean; flagsMuted?: boolean; currentUserId?: number;
+  /** Sits at the right of the title (the "View charts" button). */
+  headerAction?: React.ReactNode;
   /** The project's public blend weights. With them a Combined card draws the GitHub/Docs split bar and legend. */
   blend?: Partial<ShareBlend> | null;
   /** Opens that member's window. With it, every row is clickable; without it the rows are plain. */
@@ -71,10 +73,13 @@ export function LeaderTeamCard({ team, sourceType, blend, noActivity = false, fl
   const sources: SourceKey[] = split ? [...(split.wGitHub > 0 ? ["github" as const] : []), ...(split.wDocs > 0 ? ["docs" as const] : [])] : [];
   return (
     <section aria-labelledby="leader-team-title" className="h-full rounded-xl border border-slate-200 bg-white p-4">
-      <h2 id="leader-team-title" className="flex items-center gap-1 text-sm font-semibold text-slate-900">
-        Team contributions
-        <InfoTip label="About the team contributions view" helpHref={helpLink("ai")}>{TIPS.leaderTeam}</InfoTip>
-      </h2>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 id="leader-team-title" className="flex items-center gap-1 text-sm font-semibold text-slate-900">
+          Team contributions
+          <InfoTip label="About the team contributions view" helpHref={helpLink("ai")}>{TIPS.leaderTeam}</InfoTip>
+        </h2>
+        {headerAction}
+      </div>
       <p className="mt-1 text-xs leading-normal text-slate-700">Equal share: {equalPct.toFixed(1)}% each.</p>
       {split && !noActivity && (
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
