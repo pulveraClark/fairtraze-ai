@@ -85,7 +85,7 @@ describe("InstructorChartsPanel", () => {
     state.data = data; state.isError = false;
     render(<InstructorChartsPanel {...props} outdated />);
     expect(screen.getByRole("dialog", { name: "Group charts" })).toBeTruthy();
-        expect(screen.getByText("2 active days")).toBeTruthy();
+        expect(screen.getByText(/^2 active days in the last \d+ weeks$/)).toBeTruthy();
     expect(screen.getAllByText(/Last analyzed 2 hours ago/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/outdated/i).length).toBeGreaterThan(0);
   });

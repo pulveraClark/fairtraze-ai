@@ -1,6 +1,7 @@
 // Pure helpers that turn data the pages already have into chart rows. Display only; nothing here scores,
 // flags or stores anything.
 import type { ChartDataDto, MemberDayActivity } from "@shared/chartData";
+import { analysisDayOf } from "@shared/analysisDay";
 import { TASK_STATUS } from "./chartColors";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "@shared/taskTypes";
 
@@ -42,32 +43,44 @@ export function dayTotals(activity: ChartDataDto["activity"], userId: number | n
   return out;
 }
 
-export interface CalendarCell { day: string; count: number; level: 0 | 1 | 2 | 3 | 4 }
-/** Weeks (Monday first) as columns of 7 cells; `null` pads the first and last week. */
-export interface CalendarWeek { cells: Array<CalendarCell | null> }
+export interface CalendarCell {
+  day: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+  /** False for a day before the first drawn day or after today: drawn as a faint empty cell, never counted. */
+  inRange: boolean;
+}
+/** Weeks (Monday first) as columns of exactly 7 cells. */
+export interface CalendarWeek { cells: CalendarCell[] }
 
 export const CALENDAR_MAX_WEEKS = 26;
+export const CALENDAR_MIN_WEEKS = 8;
 
 /**
- * Monday-first calendar from the first to the last active day (at least 4 weeks, at most 26, ending at the last
- * active day). Level 1-4 is the count relative to the busiest day. Returns [] when there is no activity.
+ * Monday-first calendar. It starts on the earliest recorded activity day (never more than 26 weeks back, never fewer
+ * than 8 weeks shown) and ends with the week that contains `today` (an Asia/Manila day). Every week has all 7 cells:
+ * days before the start or after today are `inRange: false` so every row has the same length. Level 1-4 is the count
+ * relative to the busiest drawn day. Returns [] when there is no activity.
  */
-export function calendarWeeks(totals: ReadonlyMap<string, number>): CalendarWeek[] {
+export function calendarWeeks(totals: ReadonlyMap<string, number>, today: string = analysisDayOf(new Date()) ?? dayString(Date.now())): CalendarWeek[] {
   const days = [...totals.keys()].sort();
   if (days.length === 0) return [];
-  const end = utc(days[days.length - 1]);
-  const start = Math.max(Math.min(utc(days[0]), end - 27 * DAY_MS), end - (CALENDAR_MAX_WEEKS * 7 - 1) * DAY_MS);
-  const max = Math.max(...totals.values());
   const mondayOf = (ms: number) => ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY_MS;
+  const end = utc(today);
+  const endMonday = mondayOf(end);
+  const earliest = Math.min(utc(days[0]), end);
+  const rangeStart = Math.max(Math.min(earliest, endMonday - (CALENDAR_MIN_WEEKS - 1) * 7 * DAY_MS), endMonday - (CALENDAR_MAX_WEEKS - 1) * 7 * DAY_MS);
+  const drawn = [...totals].filter(([d]) => utc(d) >= rangeStart && utc(d) <= end).map(([, n]) => n);
+  const max = Math.max(1, ...drawn);
   const weeks: CalendarWeek[] = [];
-  for (let weekStart = mondayOf(start); weekStart <= end; weekStart += 7 * DAY_MS) {
-    const cells: Array<CalendarCell | null> = [];
+  for (let weekStart = mondayOf(rangeStart); weekStart <= endMonday; weekStart += 7 * DAY_MS) {
+    const cells: CalendarCell[] = [];
     for (let i = 0; i < 7; i++) {
       const ms = weekStart + i * DAY_MS;
-      if (ms < start || ms > end) { cells.push(null); continue; }
       const day = dayString(ms);
-      const count = totals.get(day) ?? 0;
-      cells.push({ day, count, level: count === 0 ? 0 : (Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as 1 | 2 | 3 | 4) });
+      const inRange = ms >= rangeStart && ms <= end;
+      const count = inRange ? totals.get(day) ?? 0 : 0;
+      cells.push({ day, count, inRange, level: count === 0 ? 0 : (Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as 1 | 2 | 3 | 4) });
     }
     weeks.push({ cells });
   }

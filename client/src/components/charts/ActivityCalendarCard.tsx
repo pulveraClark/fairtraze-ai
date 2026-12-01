@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
-import { CALENDAR_MAX_WEEKS, calendarWeeks, dayTotals } from "../../lib/chartData";
+import { calendarWeeks, dayTotals } from "../../lib/chartData";
 import { FOCUS_LIGHT } from "../ui/styles";
 import { CALENDAR_LEVELS } from "../../lib/chartColors";
 
@@ -17,12 +17,13 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
   const selectId = useId();
   const totals = useMemo(() => dayTotals(data.activity, who === "all" ? null : Number(who)), [data.activity, who]);
   const weeks = useMemo(() => calendarWeeks(totals), [totals]);
-  // One source for the number and the squares: only the days that are drawn are counted. Older days (beyond the
-  // last 26 weeks) are left out of both, and the label says so only when that happened.
-  const cells = useMemo(() => weeks.flatMap((w) => w.cells).filter((c): c is NonNullable<typeof c> => c !== null), [weeks]);
+  // One source for the number and the squares: only in-range days are counted. Days outside the drawn weeks (older than
+  // 26 weeks) are left out of both. W is always the number of weeks drawn.
+  const cells = useMemo(() => weeks.flatMap((w) => w.cells).filter((c) => c.inRange), [weeks]);
   const activeCells = cells.filter((c) => c.count > 0);
   const activeDays = activeCells.length;
-  const droppedOlder = [...totals.keys()].some((d) => cells.length > 0 && d < cells[0].day);
+  const weekCount = weeks.length;
+  const summary = `${activeDays} active ${activeDays === 1 ? "day" : "days"} in the last ${weekCount} ${weekCount === 1 ? "week" : "weeks"}`;
   const rows = activeCells.map((c) => [shortDay(c.day), c.count] as [string, number]);
   // Open on the most recent week, so the latest active days show without sideways scrolling.
   const scroller = useRef<HTMLDivElement>(null);
@@ -55,17 +56,17 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
           {data.members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
         </select>
         <span className="tabular-nums text-slate-700" aria-live="polite">
-          {activeDays} active {activeDays === 1 ? "day" : "days"}{droppedOlder ? ` in the last ${CALENDAR_MAX_WEEKS} weeks` : ""}
+          {summary}
         </span>
       </div>
-      <div ref={scroller} className="ft-chart-fade overflow-x-auto pb-1" role="group" aria-label={`${title}: ${activeDays} active days${droppedOlder ? ` in the last ${CALENDAR_MAX_WEEKS} weeks` : ""}`}>
+      <div ref={scroller} className="ft-chart-fade overflow-x-auto pb-1" role="group" aria-label={`${title}: ${summary}`}>
         <div className="flex gap-1">
-          <div className="flex flex-col gap-1 pr-1 text-xs text-slate-700" aria-hidden="true">
+          <div className="sticky left-0 z-10 flex flex-col gap-1 bg-white pl-0 pr-2 text-xs text-slate-700" aria-hidden="true">
             {WEEKDAYS.map((d) => <span key={d} className="flex h-7 items-center">{d}</span>)}
           </div>
           {weeks.map((w, i) => (
             <div key={i} className="flex flex-col gap-1">
-              {w.cells.map((c, j) => c ? (
+              {w.cells.map((c) => c.inRange ? (
                 <span
                   key={c.day}
                   title={`${shortDay(c.day)}: ${c.count}`}
@@ -76,15 +77,18 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
                 >
                   {c.count > 0 ? c.count : ""}
                 </span>
-              ) : <span key={j} className="h-7 w-7" aria-hidden="true" />)}
+              ) : (
+                // Before the first drawn day or after today: same size so every row is as long as the others.
+                <span key={c.day} data-outside="true" aria-hidden="true" className="h-7 w-7 rounded border border-dashed border-slate-300 opacity-60" />
+              ))}
             </div>
           ))}
         </div>
-        <p className="mt-2 text-xs text-slate-700">
-          {weeks.length > 0 && `${shortDay(weeks[0].cells.find(Boolean)!.day)} to ${shortDay([...weeks[weeks.length - 1].cells].reverse().find(Boolean)!.day)}. `}
-          Number = commits plus editing sessions that day. Darker = more.
-        </p>
       </div>
+      <p className="mt-2 text-xs text-slate-700">
+          {cells.length > 0 && `${shortDay(cells[0].day)} to ${shortDay(cells[cells.length - 1].day)}. `}
+        Number = commits plus editing sessions that day. Darker = more.
+      </p>
     </ChartCard>
   );
 }
