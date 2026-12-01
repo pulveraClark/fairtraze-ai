@@ -7,6 +7,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { isRulesOutdated } from "@shared/scoringRules.js";
+import { hasReducedRate } from "@shared/reducedRate.js";
 import { reportDataConfidence } from "../lib/reportConfidence.js";
 import { groupHasPreFixEvents, getAuthorshipFixAt } from "../lib/authorshipFix.js";
 import { requireAuth, requireRole, requireVerifiedEmail } from "../middleware/auth.js";
@@ -736,6 +737,8 @@ joinRouter.get("/api/student/group/:projectId", ...requireRole("STUDENT"), async
 
   let myContribution: Record<string, unknown> | null = null;
   if (myScoredMember) {
+    // Yes/no only, and only for the viewer's own row: no amounts, no reasons, nothing about other members.
+    const reducedNote = hasReducedRate(myScoredMember);
     if (sourceType === "GITHUB") {
       const m = myScoredMember as ScoredMember;
       myContribution = {
@@ -747,6 +750,7 @@ joinRouter.get("/api/student/group/:projectId", ...requireRole("STUDENT"), async
         commentLinesAdded: m.commentLinesAdded,
         blankLinesAdded:   m.blankLinesAdded,
         flags:             m.flags,
+        ...(reducedNote ? { reducedNote } : {}),
       };
     } else if (sourceType === "EDITOR") {
       const m = myScoredMember as DocumentScoredMember;
@@ -760,6 +764,7 @@ joinRouter.get("/api/student/group/:projectId", ...requireRole("STUDENT"), async
         importedRetainedChars: m.importNote ? m.importedRetainedChars : 0,
         insertedImageCount: m.insertedImageCount,
         flags:              m.flags,
+        ...(reducedNote ? { reducedNote } : {}),
       };
     } else {
       const m = myScoredMember as CombinedScoredMember;
@@ -770,6 +775,7 @@ joinRouter.get("/api/student/group/:projectId", ...requireRole("STUDENT"), async
         wGitHub:                   m.wGitHub,
         wDocs:                     m.wDocs,
         flags:                     m.flags,
+        ...(reducedNote ? { reducedNote } : {}),
         github: m.github ? {
           commits: m.github.commits, additions: m.github.additions,
           deletions: m.github.deletions, activeDays: m.github.activeDays,

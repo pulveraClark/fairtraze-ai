@@ -141,6 +141,8 @@ export function computeDocumentTeamReport(
         : null,
       insertedImageCount: m.insertedImageCount,
       countedImageCount: m.countedImageCount,
+      // Display only (rules v5): copied through, never read by any formula above.
+      ...(m.reducedRate ? { reducedRate: m.reducedRate } : {}),
     };
   });
 

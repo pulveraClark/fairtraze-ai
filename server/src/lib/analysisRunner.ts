@@ -199,6 +199,7 @@ function buildRawMembers(
       selfChurnRatio:        c?.selfChurnRatio        ?? 0,
       commitImpactBreakdown: c?.commitImpactBreakdown ?? { structural: 0, functional: 0, cosmetic: 0, trivial: 0 },
       fileTypeBreakdown:     c?.fileTypeBreakdown     ?? { source: 0, test: 0, docs: 0, style: 0, config: 0, other: 0 },
+      ...(c?.reducedRate ? { reducedRate: c.reducedRate } : {}),
     };
   });
 

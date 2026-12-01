@@ -173,6 +173,8 @@ export function computeTeamReport(
       commitImpactBreakdown: m.commitImpactBreakdown,
       fileTypeBreakdown:     m.fileTypeBreakdown,
       flags,
+      // Display only (rules v5): copied through, never read by any formula above.
+      ...(m.reducedRate ? { reducedRate: m.reducedRate } : {}),
     };
   });
 

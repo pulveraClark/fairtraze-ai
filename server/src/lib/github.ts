@@ -6,6 +6,7 @@ import { getFileWeight, categorizeFile } from "@shared/fileWeights.js";
 import { classifyCommit, COMMIT_IMPACT } from "@shared/commitClassifier.js";
 import { applyCommentImportCap, capDayOnly, structureFileValue } from "@shared/lineStructure.js";
 import { analysisDayOf } from "@shared/analysisDay.js";
+import { githubReducedRate, type ReducedRate } from "@shared/reducedRate.js";
 
 // Cap on how many of a member's commits get diff-sampled for line-level analysis.
 // Kept well within GitHub's 5,000 req/hr authenticated rate limit — see CLAUDE.md's
@@ -25,6 +26,8 @@ export interface GitHubContributorData {
   selfChurnRatio: number;
   commitImpactBreakdown: { structural: number; functional: number; cosmetic: number; trivial: number };
   fileTypeBreakdown: { source: number; test: number; docs: number; style: number; config: number; other: number };
+  // Rules v5, display only: part of the work counted at a reduced rate (absent below the threshold).
+  reducedRate?: ReducedRate;
   // Distinct filenames touched across the sampled commits. Progress display only — analyze.ts's
   // buildRawMembers copies named fields, so this never reaches RawMemberStats or scoring.
   filesChanged?: number;
@@ -217,6 +220,7 @@ export async function fetchCommitDiffs(
   commitImpactBreakdown: { structural: number; functional: number; cosmetic: number; trivial: number };
   fileTypeBreakdown: { source: number; test: number; docs: number; style: number; config: number; other: number };
   filesChanged: number;
+  reducedRate?: ReducedRate;
 }> {
   const distinctFiles = new Set<string>();
   let codeLinesAdded    = 0;
@@ -224,6 +228,11 @@ export async function fetchCommitDiffs(
   let blankLinesAdded   = 0;
   // Rules v5: one value per commit, capped per member per Manila day once all commits are in.
   const commitValues: { day: string; value: number }[] = [];
+  // Display only (rules v5): what the comment/import cap and the day cap took off, and what there was before them.
+  // Recomputed from the commit's files every run (the commit-diff cache stores raw files only), so a cache hit
+  // and a cold read give the same figures.
+  let commentCapLoss = 0;
+  let beforeCaps = 0;
 
   // Self-churn tracking: how many lines the member added to a file that were later deleted by them
   const fileAddedLines = new Map<string, number>(); // filename → running tally of lines added
@@ -324,12 +333,16 @@ export async function fetchCommitDiffs(
     const capped = applyCommentImportCap(commitWeightedRaw, commitCommentPart);
     const date = dateBySha.get(sha) ?? "";
     commitValues.push({ day: analysisDayOf(date) ?? `commit:${sha}`, value: capped * COMMIT_IMPACT[impact] });
+    commentCapLoss += (commitWeightedRaw - capped) * COMMIT_IMPACT[impact];
+    beforeCaps += commitWeightedRaw * COMMIT_IMPACT[impact];
   }
 
   // Per member per Manila day: the day's raw total counts in full up to the day cap, the rest at the over-cap
   // factor. No per-commit cap, so splitting one dump into several commits on a day changes nothing.
   // The self-churn discount is applied later in shared/scoring.ts, after this total.
   const weightedAdditions = capDayOnly(commitValues);
+  const dayCapLoss = commitValues.reduce((s, c) => s + c.value, 0) - weightedAdditions;
+  const reducedRate = githubReducedRate({ before: beforeCaps, commentCapLoss, dayCapLoss });
 
   const selfChurnRatio =
     totalAdditionsForChurn > 0 ? selfDeletedTotal / totalAdditionsForChurn : 0;
@@ -343,6 +356,7 @@ export async function fetchCommitDiffs(
     commitImpactBreakdown,
     fileTypeBreakdown,
     filesChanged: distinctFiles.size,
+    ...(reducedRate ? { reducedRate } : {}),
   };
 }
 

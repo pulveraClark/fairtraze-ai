@@ -99,6 +99,36 @@ describe("fetchCommitDiffs commit-diff cache", () => {
   });
 });
 
+// The cache stores each commit's raw `files` array only, so the reduced-rate figures are recomputed from it every run.
+// A cold read and a warm (cached) read must therefore give the same reducedRate, with no stored loss field and no version bump.
+describe("reducedRate and the commit-diff cache", () => {
+  const big = (n: number, line: string) => Array.from({ length: n }, () => `+${line}`).join("\n");
+  // 900 comment lines against 100 code lines in one commit: the comment/import cap takes off a large share.
+  const HEAVY: Record<string, FakeFile[]> = {
+    h1: [{ filename: "src/a.ts", status: "added", additions: 1000, deletions: 0, patch: `@@ -0,0 +1,1000 @@\n${big(900, "// note about this part")}\n${big(100, "const x = compute(a, b);")}` }],
+  };
+
+  it("same commit, cold cache and warm cache: identical reducedRate", async () => {
+    const cold = stubOctokit(HEAVY);
+    const resultCold = await fetchCommitDiffs(cold.octokit, "acme", "reduced-cache", ["h1"], prisma, ["2026-11-02T01:00:00Z"]);
+    expect(cold.calls).toEqual(["h1"]);
+    expect(resultCold.reducedRate).toBeDefined();
+    expect(resultCold.reducedRate!.reasons).toContain("comment-cap");
+
+    const warm = stubOctokit(HEAVY);
+    const resultWarm = await fetchCommitDiffs(warm.octokit, "acme", "reduced-cache", ["h1"], prisma, ["2026-11-02T01:00:00Z"]);
+    expect(warm.calls).toEqual([]); // really served from the cache
+    expect(resultWarm.reducedRate).toEqual(resultCold.reducedRate);
+    expect(resultWarm).toEqual(resultCold);
+  });
+
+  it("a small ordinary commit has no reducedRate", async () => {
+    const { octokit } = stubOctokit(FILES_A);
+    const result = await fetchCommitDiffs(octokit, "acme", "reduced-none", ["sha1"], prisma, ["2026-11-02T01:00:00Z"]);
+    expect(result.reducedRate).toBeUndefined();
+  });
+});
+
 // fetchRepoStats builds its own Octokit, so stub the constructor to drive it without network I/O.
 describe("fetchRepoStats onProgress", () => {
   it("reports cumulative contributors/commits/files after each contributor, and never reports scores", async () => {

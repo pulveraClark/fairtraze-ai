@@ -7,6 +7,7 @@ import { NoActivityPill } from "./NoActivityPill";
 import { Row, ShareBar } from "./report/DrawerParts";
 import { WorkSummaryBlock } from "./report/AiWorkSummary";
 import { HowCounted } from "./report/HowCounted";
+import { REDUCED_RATE_LINE } from "@shared/reducedRate";
 import type { HowCountedInput } from "../lib/howCounted";
 import { InfoTip } from "./ui/InfoTip";
 import { TIPS, helpLink } from "../lib/helpText";
@@ -55,7 +56,7 @@ function isEditableTarget(t: EventTarget | null): boolean {
 }
 
 export function StudentMemberWindow({
-  member, members, currentUserId, memberCount, sourceType, noActivity, flagsMuted = false, counted, ai, onSelect, onClose, restoreFocusTo,
+  member, members, currentUserId, memberCount, sourceType, noActivity, flagsMuted = false, counted, reducedNote = false, ai, onSelect, onClose, restoreFocusTo,
 }: {
   member: StudentMemberView;
   /** Every member the viewer may step through; one entry (themselves) for a plain member, so no arrows. */
@@ -68,6 +69,8 @@ export function StudentMemberWindow({
   flagsMuted?: boolean;
   /** The viewer's OWN counting detail; null for anyone else's window (a leader sees it for themselves only). */
   counted?: HowCountedInput | null;
+  /** The viewer's OWN row only: part of their work was counted at a reduced rate. Yes/no, shown as one line. */
+  reducedNote?: boolean;
   ai: AiReviewResponse | null;
   onSelect: (userId: number) => void;
   onClose: () => void;
@@ -204,6 +207,9 @@ export function StudentMemberWindow({
           </p>
         )}
       </section>
+      {isYou && reducedNote && !noActivity && (
+        <p className="mt-4 text-sm leading-normal text-slate-800" data-testid="reduced-rate-line">{REDUCED_RATE_LINE}</p>
+      )}
       {isYou && counted && !noActivity && <div className="mt-4"><HowCounted {...counted} /></div>}
     </Modal>
   );

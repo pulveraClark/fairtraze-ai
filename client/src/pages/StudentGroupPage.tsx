@@ -546,6 +546,7 @@ export function StudentGroupPage({ projectId }: { projectId: number }) {
             noActivity={!!report.noActivity}
             flagsMuted={report.dataConfidence === "low"}
             counted={open.userId === user?.id ? ownCountedInput(report.myContribution, sourceType, data?.scoringRulesVersion) : null}
+            reducedNote={open.userId === user?.id && !!(report.myContribution as { reducedNote?: boolean } | null)?.reducedNote}
             ai={ai.data}
             onSelect={setOpenMemberId}
             onClose={() => setOpenMemberId(null)}

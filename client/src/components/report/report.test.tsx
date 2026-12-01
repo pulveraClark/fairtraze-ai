@@ -257,6 +257,30 @@ describe("MemberDrawer", () => {
     expect(document.body.textContent).not.toMatch(/\bKB\b|\bpx\b|pixel/i);
   });
 
+  describe("reduced-rate line (instructor)", () => {
+    const LINE = "Part of this work was counted at a reduced rate.";
+    it("shows one plain line, no numbers, no reasons, no tooltip, when the member has a reducedRate", () => {
+      const member = { ...gh, reducedRate: { githubWeightedLines: 777, reasons: ["day-cap" as const, "comment-cap" as const] } };
+      render(<MemberDrawer {...baseProps} member={member} />);
+      const line = screen.getByTestId("reduced-rate-line");
+      expect(line).toHaveTextContent(LINE);
+      expect(line.textContent).not.toMatch(/\d|day-cap|comment-cap/);
+      expect(line.getAttribute("title")).toBeNull();
+      expect(document.body.textContent).not.toContain("777");
+    });
+    it("also shows for a Docs member and for a Combined member with it on either side", () => {
+      const { rerender } = render(<MemberDrawer {...baseProps} source="document" member={{ ...doc, reducedRate: { docsChars: 900, reasons: ["repeated-text" as const] } }} />);
+      expect(screen.getByTestId("reduced-rate-line")).toHaveTextContent(LINE);
+      const combined = { studentName: "Member C", userId: 3, githubUsername: "c", githubContributionShare: 0.3, documentContributionShare: 0.3, wGitHub: 0.55, wDocs: 0.45, contributionShare: 0.3, lastPhaseRatio: 0.2, flags: [], github: { ...gh, reducedRate: { githubWeightedLines: 100, reasons: ["day-cap" as const] } }, document: doc } as unknown as CombinedScoredMember;
+      rerender(<MemberDrawer {...baseProps} source="combined" member={combined} />);
+      expect(screen.getByTestId("reduced-rate-line")).toHaveTextContent(LINE);
+    });
+    it("is absent for old reports and members without the field", () => {
+      render(<MemberDrawer {...baseProps} member={gh} />);
+      expect(screen.queryByTestId("reduced-rate-line")).toBeNull();
+    });
+  });
+
   describe("'added in one go' line (instructor only)", () => {
     it("shows one calm line with the date and opens the history; no danger styling, no flag", async () => {
       const onOpen = vi.fn();

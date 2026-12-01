@@ -5,6 +5,7 @@ import { blockPerSlot, readBlockSpans } from "./docsBlocks.js";
 import { readPresentImages } from "./imageRegistry.js";
 import { countEligibleImages } from "@shared/imageCredit.js";
 import type { RawDocumentMemberStats } from "@shared/types.js";
+import { docsReducedRate } from "@shared/reducedRate.js";
 
 const EMPTY_EDIT_TYPE_BREAKDOWN = { substantive: 0, revision: 0, formatting: 0, trivial: 0 };
 
@@ -84,6 +85,10 @@ export async function computeDocumentRawStats(
 
   return roster.map((r) => {
     const sess = sessionsByUser.get(r.userId) ?? { count: 0, liveCount: 0, dates: [], imageInsertCount: 0 };
+    const c = credit.get(r.userId);
+    const reducedRate = c
+      ? docsReducedRate({ weighted: c.weighted, repeated: c.reducedByRepeated, insertRule: c.reducedByInsertRule, dayCap: c.reducedByDayCap })
+      : undefined;
     return {
       studentName: r.studentName,
       userId: r.userId,
@@ -102,6 +107,7 @@ export async function computeDocumentRawStats(
       liveSessionCount: sess.liveCount,
       sessionDates: sess.dates,
       retainedCharsByDay: credit.get(r.userId)?.countedByDay ?? {},
+      ...(reducedRate ? { reducedRate } : {}),
     };
   });
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { taskCountLabel } from "../../lib/tasks/countLabel";
 import type { ReactNode } from "react";
 import type { AnyScoredMember, MemberRoleInfo, ScoringThresholds } from "@shared/types";
+import { hasReducedRate, REDUCED_RATE_LINE } from "@shared/reducedRate";
 import { Modal, StatusPill, BUTTON_SECONDARY, FOCUS_LIGHT } from "../ui";
 import { PILL_TONES } from "../ui/StatusPill";
 import { dedupeFlagsByLabel, flagReason } from "../../lib/flagLabel";
@@ -198,6 +199,7 @@ function MemberSidebar({
   const notes = info?.mismatchNotes ?? [];
   const tasks = info?.taskSummary;
   const summary = scoreDriverSummary(member);
+  const reduced = hasReducedRate(member);
 
   return (
     <>
@@ -272,9 +274,10 @@ function MemberSidebar({
             {onOpenDisputes && <button type="button" onClick={onOpenDisputes} className={BUTTON_SECONDARY}>View disputes</button>}
           </div>
         )}
-        {(notes.length > 0 || !!tasks || importedChars > 0 || !!imageLine || !!oneGo) && (
+        {(notes.length > 0 || !!tasks || importedChars > 0 || !!imageLine || !!oneGo || reduced) && (
           <div className="mt-3 space-y-1 text-sm leading-normal text-slate-800">
             {notes.map((note) => <p key={note}><span className="font-semibold">Context: </span>{note}</p>)}
+            {reduced && <p data-testid="reduced-rate-line">{REDUCED_RATE_LINE}</p>}
             {tasks && (
               <div>
                 <p className="flex flex-wrap items-center gap-x-1">

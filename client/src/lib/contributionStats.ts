@@ -12,6 +12,8 @@ export interface GithubMyContribution {
   /** Own counting detail for "How this was counted"; optional so older responses still parse. */
   commentLinesAdded?: number;
   blankLinesAdded?:   number;
+  /** Own row only: part of this work was counted at a reduced rate (yes/no, never amounts). */
+  reducedNote?:      boolean;
   flags:             Flag[];
 }
 
@@ -24,6 +26,7 @@ export interface EditorMyContribution {
   selfChurnRatio?:    number;
   importedRetainedChars?: number;
   insertedImageCount?: number;
+  reducedNote?:       boolean;
   flags:              Flag[];
 }
 
@@ -34,6 +37,7 @@ export interface CombinedMyContribution {
   wGitHub:                   number;
   wDocs:                     number;
   flags:                     Flag[];
+  reducedNote?:              boolean;
   github: { commits: number; additions: number; deletions: number; activeDays: number; commentLinesAdded?: number; blankLinesAdded?: number } | null;
   document: {
     sessionCount: number; activeDays: number; retainedChars: number; totalInsertedChars: number;

@@ -1,3 +1,5 @@
+import type { ReducedRate } from "./reducedRate.js";
+
 // Mirrors Prisma schema models
 export interface Project {
   id: number;
@@ -41,6 +43,8 @@ export interface RawMemberStats {
   selfChurnRatio?:        number;
   commitImpactBreakdown?: { structural: number; functional: number; cosmetic: number; trivial: number };
   fileTypeBreakdown?:     { source: number; test: number; docs: number; style: number; config: number; other: number };
+  // Rules v5, display only: what was counted at a reduced rate and why. Never read by scoring.
+  reducedRate?:           ReducedRate;
 }
 
 export type Flag = "inactive" | "free-rider" | "overload" | "deadline-driven";
@@ -94,6 +98,8 @@ export interface ScoredMember {
   commitImpactBreakdown: { structural: number; functional: number; cosmetic: number; trivial: number };
   fileTypeBreakdown:     { source: number; test: number; docs: number; style: number; config: number; other: number };
   flags: Flag[];
+  // Rules v5, display only. Absent on old reports and when nothing is above the threshold.
+  reducedRate?: ReducedRate;
 }
 
 export interface TeamReport<M = ScoredMember> {
@@ -167,6 +173,8 @@ export interface RawDocumentMemberStats {
   // Images still in the final document that are eligible for credit (one per content, big enough),
   // before the project's image limit. Supplied by the server from the image registry.
   countedImageCount?: number;
+  // Rules v5, display only: reduced-rate explanation. Never read by scoring.
+  reducedRate?: ReducedRate;
 }
 
 export interface DocumentScoredMember {
@@ -198,6 +206,8 @@ export interface DocumentScoredMember {
   // Images that earned credit after the project's limit (each adds IMAGE_CREDIT_CHARS to the
   // retained-text term only). Optional because reports stored before image credit do not have it.
   countedImageCount?: number;
+  // Rules v5, display only. Absent on old reports and when nothing is above the threshold.
+  reducedRate?: ReducedRate;
 }
 
 export type DocumentTeamReport = TeamReport<DocumentScoredMember>;
