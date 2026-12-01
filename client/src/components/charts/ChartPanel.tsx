@@ -62,6 +62,8 @@ export function ChartPanel({ open, onClose, restoreFocusTo, title = "Charts", me
       title={title}
       size="xl"
       panelClassName="ft-chart-panel"
+      headerClassName="ft-chart-header"
+      scrimClassName="ft-chart-scrim"
       restoreFocusTo={restoreFocusTo}
       heading={
         <div>

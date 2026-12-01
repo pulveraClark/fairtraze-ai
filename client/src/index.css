@@ -642,6 +642,40 @@ body {
   .ft-chart-grid > .ft-chart-card-wrap:last-child:nth-child(odd) { grid-column: auto; }
 }
 
+/* ── "View charts" panel: glass backdrop (outside only; the cards stay solid) ─────────────────────────────
+   The dialog, its header and the dimmed backdrop are translucent with a blur, so the report shows softly behind.
+   The chart cards are solid white, so chart text and colours keep their contrast (4.5:1 or more). Text that sits
+   directly on the panel (the header) is slate-700/900 on at least 84% white, which stays above 6:1 even over
+   the darkest part of the page. Unlayered rules, so they win over the Tailwind utilities on the same elements. */
+.ft-chart-scrim { background-color: rgba(15, 23, 42, 0.32); }
+[role="dialog"].ft-chart-panel {
+  background-color: rgba(255, 255, 255, 0.84);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  backdrop-filter: blur(18px) saturate(1.15);
+}
+.ft-chart-header {
+  position: sticky; top: 0; z-index: 1;
+  background-color: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.ft-chart-card { background-color: #ffffff; }
+@media (max-width: 639px) {
+  [role="dialog"].ft-chart-panel { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .ft-chart-header { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [role="dialog"].ft-chart-panel, .ft-chart-header { background-color: #ffffff; }
+  .ft-chart-scrim { background-color: rgba(15, 23, 42, 0.6); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [role="dialog"].ft-chart-panel, .ft-chart-header { background-color: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ft-chart-scrim { background-color: rgba(15, 23, 42, 0.6); }
+}
+@media print {
+  [role="dialog"].ft-chart-panel, .ft-chart-header { background-color: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 /* charts motion: start. Everything that moves is inside this one rule, so "reduce motion" gets none of it.
    One-time, under a second, nothing loops, numbers and labels are in the page from the first frame. */
 @media (prefers-reduced-motion: no-preference) {

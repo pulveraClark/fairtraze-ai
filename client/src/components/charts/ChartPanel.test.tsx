@@ -319,3 +319,29 @@ describe("placeTip", () => {
     expect(placeTip({ top: 100, bottom: 120, left: -20 }, size, viewport).left).toBe(8);
   });
 });
+
+describe("glass styles", () => {
+  const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
+  const glass = css.slice(css.indexOf('"View charts" panel: glass backdrop'), css.indexOf("charts motion: start"));
+
+  it("the panel and header are translucent with a blur; the cards stay solid white", () => {
+    expect(glass).toMatch(/\[role="dialog"\]\.ft-chart-panel \{[^}]*rgba\(255, 255, 255, 0\.84\)[^}]*backdrop-filter: blur\(18px\)/);
+    expect(glass).toMatch(/\.ft-chart-header \{[^}]*rgba\(255, 255, 255, 0\.72\)[^}]*backdrop-filter: blur\(10px\)/);
+    expect(glass).toMatch(/\.ft-chart-card \{ background-color: #ffffff; \}/);
+  });
+
+  it("has a solid fallback without backdrop-filter, a solid one for reduced transparency, a lighter blur on phones, and none in print", () => {
+    expect(glass).toContain("@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))");
+    expect(glass).toContain("@media (prefers-reduced-transparency: reduce)");
+    expect(glass).toMatch(/@media \(max-width: 639px\) \{[^@]*blur\(8px\)/);
+    expect(glass).toMatch(/@media print \{[^@]*backdrop-filter: none/);
+  });
+
+  it("the panel passes the glass classes to the Modal", async () => {
+    render(<Harness />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "View charts" }));
+    expect(screen.getByRole("dialog").className).toContain("ft-chart-panel");
+    expect(screen.getByTestId("modal-scrim").className).toContain("ft-chart-scrim");
+    expect(document.querySelector(".ft-chart-header")).toBeTruthy();
+  });
+});
