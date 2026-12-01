@@ -37,7 +37,7 @@ describe("BriefCoverageCard", () => {
 
   it("says why there is nothing to draw", () => {
     const { rerender } = render(<BriefCoverageCard check={undefined} marks={[]} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/no instructions check yet/i);
+    expect(screen.getByTestId("chart-empty").textContent).toMatch(/Fills in after you generate the AI review/);
     rerender(<BriefCoverageCard check={{ ...check, requirements: [], nothingFound: true }} marks={[]} />);
     expect(screen.getByTestId("chart-empty").textContent).toMatch(/No requirements/);
   });

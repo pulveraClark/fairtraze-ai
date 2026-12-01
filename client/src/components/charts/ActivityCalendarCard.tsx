@@ -32,14 +32,15 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
   }, [weeks]);
   const hasAny = Object.keys(data.activity).length > 0;
   const empty = !hasAny
-    ? "No daily activity is stored for this analysis yet. It appears after the next analysis."
-    : weeks.length === 0 ? "This member has no recorded activity yet." : null;
+    ? "Fills in after the next analysis."
+    : weeks.length === 0 ? "Fills in after the first commit or editing session." : null;
 
   return (
     <ChartCard
       title={title}
       help={help}
       empty={empty}
+      sample="heatmap"
       table={{ caption: `${title}: activity per day`, columns: ["Day", "Commits and sessions"], rows }}
     >
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-800">

@@ -17,7 +17,7 @@ const MIN_POINTS = 2;
 /** Shown wherever the trend line cannot be drawn yet (also used by the member's own card). */
 export const SHARE_TREND_HINT =
   "The trend line is not available yet. It appears after analyses on 2 different days (shown by day) and later by week. Press 'Re-analyze now' tomorrow, or wait for the hourly update.";
-export const NO_CURRENT_SHARE = "No current-rules analysis yet. Re-analyze to see the current share.";
+export const NO_CURRENT_SHARE = "Fills in after the next analysis under the current rules.";
 
 /** By day when there are 2+ different days but fewer than 2 different weeks; otherwise by week. */
 export function pickUnit(data: Pick<ChartDataDto, "history" | "weekHistory">): "week" | "day" {
@@ -46,7 +46,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
     ? data.members.map((m) => ({ label: m.name, value: latestPoint.shares[String(m.userId)] ?? 0, color: colorOf(m.userId) }))
     : [];
 
-  const empty = n === 0 ? "Not enough history yet. Check again after the next analysis."
+  const empty = n === 0 ? "Fills in after the first analysis of the group."
     : noTrend && !latestPoint ? NO_CURRENT_SHARE
     : !noTrend && points.length < MIN_POINTS ? unitEmptyText(unit)
     : null;
@@ -79,7 +79,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   };
 
   return (
-    <ChartCard title={title} help={help} empty={empty} table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
+    <ChartCard title={title} help={help} empty={empty} sample="area" table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${bands.map((b) => `${b.name} ${b.latest === null ? "no share" : `${b.latest.toFixed(1)} percent`}`).join(", ")} at the latest analysis`}>
         <g className="ft-area-reveal">

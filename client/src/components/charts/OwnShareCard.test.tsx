@@ -60,7 +60,7 @@ describe("OwnShareCard", () => {
 
   it("with no analysis at all: only the 'no current-rules analysis' line", () => {
     render(<OwnShareCard data={{ ...data, history: [], weekHistory: [] }} {...props} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/^No current-rules analysis yet/);
+    expect(screen.getByTestId("chart-empty").textContent).toMatch(/^Fills in after the next analysis/);
   });
 
   it("2 days in one week: shown by day", () => {

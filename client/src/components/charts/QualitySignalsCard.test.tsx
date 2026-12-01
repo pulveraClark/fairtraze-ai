@@ -79,7 +79,7 @@ describe("QualitySignalsCard (small card)", () => {
     rerender(<QualitySignalsCard isLoading={false} isError />);
     expect(screen.getByTestId("chart-empty").textContent).toMatch(/Could not load/);
     rerender(<QualitySignalsCard data={{ ...base, sourceType: "GITHUB", members: [] }} isLoading={false} isError={false} />);
-    expect(screen.getByTestId("chart-empty").textContent).toBe("Not enough data yet.");
+    expect(screen.getByTestId("chart-empty").textContent).toBe("Fills in after the first analysis.");
     rerender(<QualitySignalsCard data={{ ...base, sourceType: "EDITOR", members: [] }} isLoading={false} isError={false} />);
     expect(screen.getByRole("img", { name: "7 of 9 sections have text" })).toBeTruthy();
   });

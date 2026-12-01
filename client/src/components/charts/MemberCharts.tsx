@@ -55,7 +55,7 @@ export function OwnWorkCard({ data, title, help }: { data: MemberChartDataDto; t
     ] as Array<Array<string | number>>,
   };
   return (
-    <ChartCard title={title} help={help} empty={nothing ? "Not enough recorded work yet." : null} table={table}>
+    <ChartCard title={title} help={help} empty={nothing ? "Fills in after your first recorded work." : null} sample="split" table={table}>
       <div className="space-y-5">
         {showSplit && (
           <div>

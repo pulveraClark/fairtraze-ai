@@ -29,7 +29,7 @@ describe("OwnWorkCard", () => {
 
   it("hides the commit section for a Docs-only group and the split for a GitHub-only group", () => {
     const { rerender } = render(<OwnWorkCard data={{ ...base, sourceType: "EDITOR", commitMix: null, split: null }} {...props} />);
-    expect(screen.getByTestId("chart-empty").textContent).toBe("Not enough recorded work yet.");
+    expect(screen.getByTestId("chart-empty").textContent).toBe("Fills in after your first recorded work.");
     rerender(<OwnWorkCard data={{ ...base, sourceType: "GITHUB", split: null }} {...props} />);
     expect(screen.queryByText("Where your share came from")).toBeNull();
     expect(screen.getByText("Your commits by type")).toBeTruthy();

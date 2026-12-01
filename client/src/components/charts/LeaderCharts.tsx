@@ -28,7 +28,7 @@ export default function LeaderChartsPanel({ open, onClose, restoreFocusTo, proje
   const counts = countTasksByStatus(tasks.data ?? []);
   const total = counts.reduce((s, c) => s + c.count, 0);
   const slices = counts.map((c) => ({ label: c.label, value: c.count, color: TASK_STATUS[c.status].fill }));
-  const empty = tasks.isError ? "Could not load the tasks. Close and try again." : !tasks.isLoading && total === 0 ? "No tasks yet." : null;
+  const empty = tasks.isError ? "Could not load the tasks. Close and try again." : !tasks.isLoading && total === 0 ? "Fills in after the first task is added." : null;
   const failed = chart.isError ? "Could not load the charts. Close and try again." : null;
   const pending = (title: string, help: string): ReactNode => <ChartCard title={title} help={help} loading={!chart.isError} empty={failed}><span /></ChartCard>;
 
@@ -64,6 +64,7 @@ export default function LeaderChartsPanel({ open, onClose, restoreFocusTo, proje
           help="How many of the group's tasks are to do, in progress, in review or done. Tasks are planning notes; they are not part of anyone's contribution share."
           loading={tasks.isLoading}
           empty={empty}
+          sample={tasks.isError ? undefined : "donut"}
           table={{ caption: "Tasks by status", columns: ["Status", "Tasks"], rows: counts.map((c) => [c.label, c.count]) }}
         >
           <Donut

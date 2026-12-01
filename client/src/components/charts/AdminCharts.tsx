@@ -84,7 +84,8 @@ export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token,
         <ChartCard
           title="Accounts overview"
           help="How many accounts each role has right now. It counts accounts only, not activity or quality."
-          empty={!users || roleTotal === 0 ? "No accounts yet." : null}
+          empty={!users || roleTotal === 0 ? "Fills in after the first account is created." : null}
+          sample="donut"
           table={{ caption: "Accounts by role", columns: ["Role", "Accounts"], rows: roleSlices.map((s) => [s.label, s.value]) }}
         >
           <Donut slices={roleSlices} centerLabel={String(roleTotal)} ariaLabel={`Accounts by role: ${roleSlices.map((s) => `${s.label} ${s.value}`).join(", ")}`} />
@@ -99,7 +100,8 @@ export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token,
           title="Account status"
           help="For each role: accounts that are active, waiting for approval (instructors), rejected, or deactivated. Counts only."
           loading={q.isLoading}
-          empty={failed}
+          empty={failed ?? (!q.isLoading && roleRows.every((r) => STATUS_SERIES.every((s) => r.values[s.key as keyof StatusCounts] === 0)) ? "Fills in after the first account is created." : null)}
+          sample={failed ? undefined : "bars"}
           table={{
             caption: "Account status by role",
             columns: ["Role", ...STATUS_SERIES.map((s) => s.label)],
@@ -118,7 +120,8 @@ export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token,
           title="Students by department"
           help="Students enrolled in at least one class of each department. A student in classes of two departments counts once in each. Counts only; no names."
           loading={q.isLoading}
-          empty={failed ?? (!q.isLoading && deptSlices.length === 0 ? "No students are enrolled in a class yet." : null)}
+          empty={failed ?? (!q.isLoading && deptSlices.length === 0 ? "Fills in after a student joins a class." : null)}
+          sample={failed ? undefined : "donut"}
           table={{ caption: "Students by department", columns: ["Department", "Students"], rows: deptSlices.map((s) => [s.label, s.value]) }}
         >
           <Donut

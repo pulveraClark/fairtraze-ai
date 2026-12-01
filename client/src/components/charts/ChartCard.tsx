@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { CARD, FOCUS_LIGHT } from "../ui/styles";
 import { InfoTip } from "../ui/InfoTip";
 import { formatAnalyzedExact, formatLastAnalyzedShort } from "../../lib/analysisFreshness";
+import { EmptyChartFrame, type SampleKind } from "./EmptyChartFrame";
 import { useChartCell, useChartMeta } from "./ChartMeta";
 
 export interface ChartTableData {
@@ -62,6 +63,8 @@ interface Props {
   badge?: string;
   /** Always shown above the body (also while it is empty or loading), e.g. a Day/Week toggle that must never vanish. */
   controls?: ReactNode;
+  /** Sample shape for the empty state. Pass it only for a real "no data yet" (not for a load error). */
+  sample?: SampleKind;
   children: ReactNode;
 }
 
@@ -76,10 +79,10 @@ function Skeleton() {
   );
 }
 
-export function ChartCard({ title, help, empty, loading = false, table, badge, controls, children }: Props) {
+export function ChartCard({ title, help, empty, loading = false, table, badge, controls, sample, children }: Props) {
   const meta = useChartMeta();
   const cell = useChartCell();
-  const body = loading ? <Skeleton /> : empty ? (
+  const body = loading ? <Skeleton /> : empty && sample ? <EmptyChartFrame kind={sample} message={empty} /> : empty ? (
     // Centred in the card, so a card with nothing to draw still looks deliberate next to the others.
     <div className="flex min-h-40 flex-1 items-center justify-center rounded-lg bg-slate-50 px-4 py-6 text-center">
       <p className="max-w-xs text-sm leading-relaxed text-slate-700" data-testid="chart-empty">{empty}</p>

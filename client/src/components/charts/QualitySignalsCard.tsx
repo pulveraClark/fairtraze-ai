@@ -219,7 +219,7 @@ export function QualitySignalsCard({ data, isLoading, isError, briefCheck, marks
   const empty = isError
     ? "Could not load the quality signals. Close and try again."
     : data && data.members.length === 0 && !docsLine(data) && !brief
-      ? "Not enough data yet."
+      ? "Fills in after the first analysis."
       : null;
   return (
     <ChartCard
@@ -228,6 +228,7 @@ export function QualitySignalsCard({ data, isLoading, isError, briefCheck, marks
       help={QUALITY_HELP}
       loading={isLoading && !isError}
       empty={empty}
+      sample={isError ? undefined : "split"}
       table={data ? qualityTable(data, true) : undefined}
     >
       {data ? <Body data={data} brief={brief} progress={progress} /> : <span />}

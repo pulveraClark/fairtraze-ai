@@ -36,7 +36,7 @@ export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; 
   const current = data.history.length ? data.history[data.history.length - 1].sharePct : null;
 
   if (noTrend) {
-    if (current === null) return <ChartCard title={title} help={help} empty={NO_CURRENT_SHARE}><span /></ChartCard>;
+    if (current === null) return <ChartCard title={title} help={help} empty={NO_CURRENT_SHARE} sample="line"><span /></ChartCard>;
     return (
       <ChartCard title={title} help={help} table={{ caption: `${title}: your current share (percent)`, columns: ["Your share", "Equal share"], rows: [[`${current.toFixed(1)}%`, `${data.equalSharePct.toFixed(1)}%`]] }}>
         <p className="text-base font-semibold text-slate-900" data-testid="own-current-share">Your current share: {Math.round(current * 10) / 10}%. Equal share: {Math.round(data.equalSharePct * 10) / 10}%.</p>
@@ -56,7 +56,7 @@ export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; 
   };
 
   return (
-    <ChartCard title={title} help={help} empty={empty} table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
+    <ChartCard title={title} help={help} empty={empty} sample="line" table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${latest === null ? "no share" : `${latest.toFixed(1)} percent`} at the latest analysis; an equal split is ${data.equalSharePct} percent`}>
         <g className="ft-area-reveal">

@@ -50,7 +50,7 @@ function Proof({ r }: { r: Req }) {
 export function BriefCoverageCard({ check, marks, title = "Brief check coverage" }: { check: Check | undefined; marks: RequirementMark[]; title?: string }) {
   const model = useMemo(() => (check && !check.nothingRead && check.requirements.length > 0 ? coverageSlices(check, marks) : null), [check, marks]);
   const empty = !check
-    ? "There is no instructions check yet. Generate the AI review from the report first."
+    ? "Fills in after you generate the AI review from the report."
     : check.nothingRead ? "The instructions could not be read, so nothing was checked."
     : !model ? "No requirements were found in the instructions." : null;
 
@@ -59,6 +59,7 @@ export function BriefCoverageCard({ check, marks, title = "Brief check coverage"
       title={title}
       help="How many things the project instructions ask for were found in the group's work. AI review: it checks that something is present, not whether it is good, and it can be wrong. Open a requirement to see the quote it was matched to."
       empty={empty}
+      sample="donut"
       table={{
         caption: "Instructions check coverage",
         columns: ["Result", "Requirements"],

@@ -48,7 +48,7 @@ describe("LeaderChartsPanel: task progress", () => {
     state.data = []; state.isLoading = false; state.isError = false;
     render(<LeaderChartsPanel {...props} outdated />);
     expect(screen.getAllByText(/outdated/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId("chart-empty").map((e) => e.textContent)).toContain("No tasks yet.");
+    expect(screen.getAllByTestId("chart-empty").map((e) => e.textContent)).toContain("Fills in after the first task is added.");
   });
 
   it("never shows Gini, health or AI wording", () => {

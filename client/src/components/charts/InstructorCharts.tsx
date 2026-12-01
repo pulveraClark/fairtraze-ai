@@ -43,7 +43,7 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
   const board = useTaskBoardQuery(projectId);
   const taskRows = board.data ? countTasksByMember(board.data.tasks, board.data.members) : [];
   const taskSeries = TASK_STATUSES.map((st) => ({ key: st, label: TASK_STATUS_LABELS[st], color: TASK_STATUS[st].fill, text: TASK_STATUS[st].text }));
-  const taskEmpty = board.isError ? "Could not load the tasks. Close and try again." : (board.data?.tasks.length ?? 0) === 0 && !board.isLoading ? "No tasks yet." : null;
+  const taskEmpty = board.isError ? "Could not load the tasks. Close and try again." : (board.data?.tasks.length ?? 0) === 0 && !board.isLoading ? "Fills in after the first task is added." : null;
   const mixRows = commitMixRows(members as never);
   const mixSeries = COMMIT_CLASSES.map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: COMMIT_TYPE[k].fill, text: COMMIT_TYPE[k].text }));
   const mixCard: ChartCardDef[] = sourceType === "EDITOR" ? [] : [{
@@ -53,7 +53,8 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
       <ChartCard
         title="Commit type mix"
         help="Each commit is sorted by size and kind: structural (new files or many files), functional (an ordinary source change), cosmetic (formatting or tiny edits) or trivial. Only the newest 100 commits per member are sorted. It shows what kind of change was recorded, not whether it was good."
-        empty={mixRows.length === 0 ? "No commits have been sorted yet." : null}
+        empty={mixRows.length === 0 ? "Fills in after the first commit." : null}
+        sample="bars"
         table={{
           caption: "Commits by type per member",
           columns: ["Member", ...mixSeries.map((s) => s.label)],
@@ -103,6 +104,7 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
           help="How many tasks each member has to do, in progress, in review or done. Tasks are planning notes. They are not part of any contribution share, flag or team-health result."
           loading={board.isLoading}
           empty={taskEmpty}
+          sample={board.isError ? undefined : "bars"}
           table={{
             caption: "Tasks per member by status",
             columns: ["Member", ...taskSeries.map((s) => s.label)],

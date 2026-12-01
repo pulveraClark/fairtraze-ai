@@ -41,7 +41,7 @@ describe("ActivityCalendarCard", () => {
 
   it("says why it is empty when no daily data is stored yet", () => {
     render(<ActivityCalendarCard {...props} data={{ activity: {}, members }} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/after the next analysis/);
+    expect(screen.getByTestId("chart-empty").textContent).toMatch(/^Fills in after the next analysis/);
   });
 
   it("the number and the squares always agree, and the 26-week wording appears only when older days were dropped", () => {
