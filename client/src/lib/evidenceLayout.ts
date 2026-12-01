@@ -12,8 +12,11 @@ export function sheetDensity(memberCount: number): SheetDensity {
   return memberCount <= 8 ? "normal" : "compact";
 }
 
-export function fitsOnePage(memberCount: number): boolean {
-  return memberCount <= MAX_MEMBERS_ONE_PAGE;
+/** Combined sheets also carry the GitHub vs Documents figure (one extra row per member), so fewer members fit. */
+export const MAX_MEMBERS_ONE_PAGE_WITH_CHART = 11;
+
+export function fitsOnePage(memberCount: number, withChart = false): boolean {
+  return memberCount <= (withChart ? MAX_MEMBERS_ONE_PAGE_WITH_CHART : MAX_MEMBERS_ONE_PAGE);
 }
 
 /** Position of one sheet in a bulk export: its 1-based index and how many sheets there are. */
@@ -24,7 +27,7 @@ export interface BulkPosition { index: number; count: number; allFitOnePage: boo
  * Bulk: "Page i of N" only while every sheet is known to be exactly one page; otherwise nothing (empty string),
  * because a later sheet's number would be wrong as soon as an earlier one flows onto a second page.
  */
-export function pageLabel(memberCount: number, bulk?: BulkPosition): string {
+export function pageLabel(memberCount: number, bulk?: BulkPosition, withChart = false): string {
   if (bulk) return bulk.allFitOnePage ? `Page ${bulk.index} of ${bulk.count}` : "";
-  return fitsOnePage(memberCount) ? "Page 1 of 1" : "Page 1";
+  return fitsOnePage(memberCount, withChart) ? "Page 1 of 1" : "Page 1";
 }

@@ -3,6 +3,7 @@ import { EVIDENCE_UNIVERSITY_NAME, type EvidenceReportDto } from "@shared/eviden
 import { contributionStatus } from "@shared/contributionStatus";
 import { flagsText, manilaDate, pctText, repoShort, sourcesText, tableNote } from "../lib/evidenceText";
 import { giniBands } from "../lib/giniBands";
+import { EvidenceSourceChart } from "./EvidenceSourceChart";
 
 import { pageLabel, sheetDensity, type BulkPosition } from "../lib/evidenceLayout";
 import type { TeamHealth } from "@shared/types";
@@ -145,6 +146,8 @@ export function EvidenceSheet({ dto, instructor }: { dto: EvidenceReportDto; ins
       </table>
       <p style={{ fontSize: "9pt", color: GREY, margin: "0.06in 0 0" }}>{tableNote(dto)}</p>
 
+      <EvidenceSourceChart dto={dto} compact={compact} />
+
       <section
         aria-label="Instructor Decision"
         style={{ border: `1.5px solid ${INK}`, padding: "0.1in 0.14in", marginTop: "0.16in", breakInside: "avoid" }}
@@ -195,7 +198,7 @@ export function EvidenceSheet({ dto, instructor }: { dto: EvidenceReportDto; ins
             <span style={{ textAlign: "center" }}>The instructor can verify this report using the Report ID</span>
           </>
         )}
-        <span>{pageLabel(dto.members.length, instructor?.bulk)}</span>
+        <span>{pageLabel(dto.members.length, instructor?.bulk, dto.sourceType === "COMBINED")}</span>
       </footer>
     </article>
   );

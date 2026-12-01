@@ -1,6 +1,7 @@
 import type { StoredReportResponse } from "@shared/types";
 import type { ExportClassSource } from "../lib/classLabel";
 import { fitsOnePage } from "../lib/evidenceLayout";
+import { evidenceSourceType } from "../lib/evidenceFromStored";
 import { usePrintTitle } from "../hooks/usePrintTitle";
 import { EvidencePrintStyles } from "./EvidencePrintStyles";
 import { InstructorEvidenceSheet } from "./PrintableReport";
@@ -21,7 +22,7 @@ interface Props {
 // flow onto a second page the numbers would be wrong, so they are left out.
 export function PrintableReportBundle({ items }: Props) {
   usePrintTitle("Contribution Evidence Reports (Instructor copy)", true);
-  const allFitOnePage = items.every((it) => fitsOnePage(it.stored.report.members.length));
+  const allFitOnePage = items.every((it) => fitsOnePage(it.stored.report.members.length, evidenceSourceType(it.stored.sourceType) === "COMBINED"));
   return (
     <div className="hidden print:block">
       <EvidencePrintStyles />

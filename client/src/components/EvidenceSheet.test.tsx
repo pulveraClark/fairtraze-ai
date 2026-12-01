@@ -232,7 +232,8 @@ describe("EvidenceSheet", () => {
     const members = Array.from({ length: 15 }, (_, i) => ({
       name: `Member ${String.fromCharCode(65 + i)}`, githubPct: 6.7, docsPct: 6.7, combinedPct: 6.7, flags: [] as never[],
     }));
-    const { container } = render(<EvidenceSheet dto={dto({ members, memberCount: 15, equalSharePct: 6.7 })} />);
+    // GitHub-only: no GitHub-vs-Documents figure, so up to 16 members still fit one page.
+    const { container } = render(<EvidenceSheet dto={dto({ sourceType: "GITHUB", weights: null, members, memberCount: 15, equalSharePct: 6.7 })} />);
     for (const m of members) expect(screen.getByText(m.name)).toBeTruthy();
     expect(container.querySelector("article")?.style.overflow).toBe("");
     expect(screen.getByText("Page 1 of 1")).toBeTruthy();
