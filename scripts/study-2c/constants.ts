@@ -29,3 +29,7 @@ export const DOCS_BLOCK_WEIGHTS = {
   quoteCaptionBoilerplate: 0.3,
   emptyRepeatedFormatOnly: 0,
 } as const;
+
+/** Variant grid only (run-grid.ts). Starting guess, no source. Comment and import lines count in full only up to this
+ *  share of the commit's total weighted lines (comments included); the excess counts at the variant's over-cap factor. */
+export const COMMENT_IMPORT_SHARE_CAP = 0.3;

@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { classifyStructure, capWithDiminishingReturns, capCommitsAndDays } from "./lineWeights.js";
+import { classifyStructure, capWithDiminishingReturns, capCommitsAndDays, capDayOnly, applyCommentImportCap } from "./lineWeights.js";
 import { adjustDocsInserts, normalizeText, type DocInsert } from "./docsRules.js";
-import { commitValue } from "./engine.js";
+import { commitValue, scoreGithub } from "./engine.js";
+import { buildScenarios, DEADLINE } from "./synthetic.js";
+import { VARIANTS } from "./gridVariants.js";
+import { COMMENT_IMPORT_SHARE_CAP } from "./constants.js";
 import { COMMIT_CAP_LINES, OVER_CAP_FACTOR, DOCS_DAY_CAP_CHARS } from "./constants.js";
 
 describe("cap math", () => {
@@ -129,5 +132,69 @@ describe("docs rules", () => {
   it("a write made only of repeated text is not a session", () => {
     const a = adjustDocsInserts([ins("sentence", para, "2026-11-03", "2026-11-03T02:00:00Z"), ins("sentence", para, "2026-11-04", "2026-11-04T02:00:00Z")]);
     expect(a.sessionDates).toEqual(["2026-11-03T02:00:00Z"]);
+  });
+});
+
+describe("day cap only (variant grid)", () => {
+  it("caps one commit once: 400 + 600 x factor", () => {
+    expect(capDayOnly([{ day: "d1", value: 1000 }], 400, 0.25)).toBe(550);
+    expect(capDayOnly([{ day: "d1", value: 1000 }], 300, 0.1)).toBe(370);
+  });
+  it("sums the day first, then caps", () => {
+    expect(capDayOnly([{ day: "d1", value: 300 }, { day: "d1", value: 300 }], 400, 0.25)).toBe(450);
+  });
+  it("different days are capped separately", () => {
+    expect(capDayOnly([{ day: "d1", value: 300 }, { day: "d2", value: 300 }], 400, 0.25)).toBe(600);
+  });
+  it("splitting a dump into commits on one day changes nothing", () => {
+    const one = capDayOnly([{ day: "d1", value: 4500 }], 400, 0.25);
+    const eight = capDayOnly(Array.from({ length: 8 }, () => ({ day: "d1", value: 562.5 })), 400, 0.25);
+    expect(eight).toBeCloseTo(one);
+  });
+});
+
+describe("comment/import cap (variant grid)", () => {
+  const S = COMMENT_IMPORT_SHARE_CAP;
+  it("is 30% of the commit's weighted lines by default", () => {
+    expect(S).toBe(0.3);
+  });
+  it("comments at or under the share count in full", () => {
+    expect(applyCommentImportCap(100, 30, 0.25, S)).toBe(100);
+    expect(applyCommentImportCap(100, 10, 0.25, S)).toBe(100);
+    expect(applyCommentImportCap(100, 0, 0.25, S)).toBe(100);
+  });
+  it("the excess over the share counts at the factor", () => {
+    // total 100, comments 50: allowed 30, excess 20 x 0.25 = 5 -> 50 code + 30 + 5
+    expect(applyCommentImportCap(100, 50, 0.25, S)).toBe(85);
+  });
+  it("a commit of only comments is capped at 30% + factor x 70%", () => {
+    expect(applyCommentImportCap(100, 100, 0.25, S)).toBeCloseTo(30 + 70 * 0.25);
+    expect(applyCommentImportCap(100, 100, 0.1, S)).toBeCloseTo(30 + 70 * 0.1);
+  });
+  it("block-comment continuation lines count as comment lines in the cap", () => {
+    const lines = ["/*", ...Array.from({ length: 98 }, (_, i) => ` * filler ${i}`), " */", "doWork();"];
+    const file = [{ filename: "src/a.ts", status: "modified" as const, lines }];
+    const commit = { iso: "2026-11-03T02:00:00Z", files: file };
+    const uncapped = commitValue(commit, "proposed").value;
+    const capped = commitValue(commit, "proposed", 0.25).value;
+    // 100 comment lines x 0.3 = 30, plus 1.0 code: total 31, comment part 30, allowed 9.3, excess 20.7 x 0.25
+    expect(uncapped).toBeCloseTo(31);
+    expect(capped).toBeCloseTo(31 - 30 + 9.3 + 20.7 * 0.25);
+  });
+  it("does not change today's column", () => {
+    const lines = Array.from({ length: 20 }, (_, i) => `// note ${i}`);
+    const commit = { iso: "2026-11-03T02:00:00Z", files: [{ filename: "src/a.ts", status: "modified" as const, lines }] };
+    expect(commitValue(commit, "today", 0.25).value).toBe(commitValue(commit, "today").value);
+  });
+});
+
+describe("grid regression", () => {
+  it("V0 reproduces the Stage 1 study rule for D in scenarios 1-4", () => {
+    const v0 = VARIANTS.find((v) => v.id === "V0")!;
+    for (const s of buildScenarios().filter((x) => [1, 2, 3, 4].includes(x.id))) {
+      const a = scoreGithub(s.github!, "proposed", DEADLINE).report.members[3].contributionShare;
+      const b = scoreGithub(s.github!, "proposed", DEADLINE, false, v0).report.members[3].contributionShare;
+      expect(b).toBe(a);
+    }
   });
 });

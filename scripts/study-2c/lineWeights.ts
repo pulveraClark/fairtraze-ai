@@ -121,3 +121,22 @@ export function capCommitsAndDays(
   for (const v of byDay.values()) total += capWithDiminishingReturns(v, DAY_CAP_LINES, OVER_CAP_FACTOR);
   return { total, perCommitOnly };
 }
+
+/** Day cap only (no per-commit cap): each Manila day's RAW total is capped once. Splitting a dump into commits on one day changes nothing. */
+export function capDayOnly(commits: readonly { day: string; value: number }[], cap: number, factor: number): number {
+  const byDay = new Map<string, number>();
+  for (const c of commits) byDay.set(c.day, (byDay.get(c.day) ?? 0) + c.value);
+  let total = 0;
+  for (const v of byDay.values()) total += capWithDiminishingReturns(v, cap, factor);
+  return total;
+}
+
+/**
+ * Comment/import cap for one commit. `total` = the commit's weighted lines (comments included), `commentPart` = the part
+ * of it that comes from comment and import lines. The comment part counts in full up to `share` x total, the excess at `factor`.
+ */
+export function applyCommentImportCap(total: number, commentPart: number, factor: number, share: number): number {
+  const allowed = share * total;
+  if (commentPart <= allowed) return total;
+  return total - commentPart + allowed + (commentPart - allowed) * factor;
+}

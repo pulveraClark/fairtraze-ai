@@ -11,7 +11,8 @@ import { classifyCommit, COMMIT_IMPACT } from "../../shared/src/commitClassifier
 import { analysisDayOf } from "../../shared/src/analysisDay.js";
 import { EDIT_TYPE_WEIGHT, SUBSTANTIVE_MIN_CHARS } from "../../shared/src/editClassifier.js";
 import type { RawMemberStats, RawDocumentMemberStats, TeamReport, ScoredMember, DocumentScoredMember } from "../../shared/src/types.js";
-import { classifyStructure, capCommitsAndDays } from "./lineWeights.js";
+import { classifyStructure, capCommitsAndDays, capDayOnly, applyCommentImportCap } from "./lineWeights.js";
+import { LINE_STRUCTURE_WEIGHTS, COMMENT_IMPORT_SHARE_CAP } from "./constants.js";
 import { adjustDocsInserts, type DocInsert } from "./docsRules.js";
 
 export interface StudyFile { filename: string; status: "added" | "modified"; lines: string[]; deletions?: number }
@@ -22,8 +23,8 @@ export interface DocsMember { name: string; userId: number; inserts: DocInsert[]
 export type Mode = "today" | "proposed";
 
 /** One commit's value (file weight x line value, summed, x commit impact). `mode` picks the line value rule. */
-export function commitValue(c: StudyCommit, mode: Mode): { value: number; raw: number; impact: keyof typeof COMMIT_IMPACT } {
-  let raw = 0, filesChanged = 0, newFiles = 0, adds = 0, dels = 0, hasSource = false;
+export function commitValue(c: StudyCommit, mode: Mode, commentCapFactor?: number): { value: number; raw: number; impact: keyof typeof COMMIT_IMPACT } {
+  let raw = 0, commentPart = 0, filesChanged = 0, newFiles = 0, adds = 0, dels = 0, hasSource = false;
   for (const f of c.files) {
     const category = categorizeFile(f.filename);
     const weight = getFileWeight(f.filename);
@@ -37,18 +38,28 @@ export function commitValue(c: StudyCommit, mode: Mode): { value: number; raw: n
       const k = classifyAddedLines(f.filename, f.lines);
       raw += (k.code * LINE_TYPE_WEIGHTS.code + k.comment * LINE_TYPE_WEIGHTS.comment + k.blank * LINE_TYPE_WEIGHTS.blank) * weight;
     } else {
-      raw += classifyStructure(f.filename, f.lines).weighted * weight;
+      const s = classifyStructure(f.filename, f.lines);
+      raw += s.weighted * weight;
+      commentPart += (s.counts.comment + s.counts.import) * LINE_STRUCTURE_WEIGHTS.importOrComment * weight;
     }
   }
+  // Variant grid only: comment/import cap, after file weights and before the commit-impact multiplier.
+  if (mode === "proposed" && commentCapFactor !== undefined) raw = applyCommentImportCap(raw, commentPart, commentCapFactor, COMMENT_IMPORT_SHARE_CAP);
   const impact = classifyCommit({ filesChanged, newFilesCreated: newFiles, additions: adds, deletions: dels, hasSourceFiles: hasSource });
   return { value: raw * COMMIT_IMPACT[impact], raw, impact };
 }
 
-export function githubRaw(m: GithubMember, mode: Mode, dayCapOnRawTotal = false): RawMemberStats {
-  const values = m.commits.map((c) => ({ day: analysisDayOf(c.iso) ?? "", value: commitValue(c, mode).value }));
+/** Variant for the grid. Omitted = the study's current rule (per-commit cap, then day cap), no comment cap. */
+export interface Variant { rule: "commitThenDay" | "dayOnly"; cap: number; factor: number; commentCap: boolean }
+
+export function githubRaw(m: GithubMember, mode: Mode, dayCapOnRawTotal = false, variant?: Variant): RawMemberStats {
+  const ccFactor = variant?.commentCap ? variant.factor : undefined;
+  const values = m.commits.map((c) => ({ day: analysisDayOf(c.iso) ?? "", value: commitValue(c, mode, ccFactor).value }));
   const weightedAdditions = mode === "today"
     ? values.reduce((s, v) => s + v.value, 0)
-    : capCommitsAndDays(values, dayCapOnRawTotal).total;
+    : variant?.rule === "dayOnly"
+      ? capDayOnly(values, variant.cap, variant.factor)
+      : capCommitsAndDays(values, dayCapOnRawTotal).total;
   let code = 0, comment = 0, blank = 0, additions = 0, deletions = 0;
   for (const c of m.commits) for (const f of c.files) {
     const k = classifyAddedLines(f.filename, f.lines);
@@ -64,8 +75,8 @@ export function githubRaw(m: GithubMember, mode: Mode, dayCapOnRawTotal = false)
   };
 }
 
-export function scoreGithub(members: GithubMember[], mode: Mode, deadline: number, dayCapOnRawTotal = false): { raw: RawMemberStats[]; report: TeamReport<ScoredMember> } {
-  const raw = members.map((m) => githubRaw(m, mode, dayCapOnRawTotal));
+export function scoreGithub(members: GithubMember[], mode: Mode, deadline: number, dayCapOnRawTotal = false, variant?: Variant): { raw: RawMemberStats[]; report: TeamReport<ScoredMember> } {
+  const raw = members.map((m) => githubRaw(m, mode, dayCapOnRawTotal, variant));
   return { raw, report: computeTeamReport(raw, DEFAULT_WEIGHTS, DEFAULT_THRESHOLDS, deadline) };
 }
 
