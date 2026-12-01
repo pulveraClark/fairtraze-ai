@@ -1,7 +1,6 @@
 import { useId } from "react";
 import type { EvidenceReportDto } from "@shared/evidenceReport";
-import { EVIDENCE_CHART_TITLE, planEvidenceChart } from "../lib/evidenceChart";
-import { pctText } from "../lib/evidenceText";
+import { EVIDENCE_CHART_TITLE, evidenceChartCaption, planEvidenceChart, splitPartsText } from "../lib/evidenceChart";
 
 // Chart 13: black, white and grey only. Solid = GitHub, hatched = Documents; the numbers are written beside
 // each bar, so nothing depends on colour. Inline SVG, no library. Evidence, not a grade.
@@ -41,15 +40,17 @@ export function EvidenceSourceChart({ dto, compact }: { dto: Pick<EvidenceReport
               </svg>
               Documents
             </span>
-            <span>Bar length = the member's Combined share in Table 1.</span>
           </div>
+          <p data-testid="evidence-chart-caption" style={{ margin: "0 0 0.04in", fontSize: "8.5pt", color: GREY }}>
+            {evidenceChartCaption(dto.weights as { githubPct: number; docsPct: number })}
+          </p>
           <table style={{ borderCollapse: "collapse", width: "100%" }}>
             <caption style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{EVIDENCE_CHART_TITLE}</caption>
             <tbody>
               {plan.rows.map((r, i) => {
                 const g = (r.githubPoints / plan.scaleMax) * W;
                 const d = (r.docsPoints / plan.scaleMax) * W;
-                const label = `GitHub ${pctText(r.githubPoints)}, Documents ${pctText(r.docsPoints)}, total ${pctText(r.total)}`;
+                const label = splitPartsText({ github: r.githubPoints, docs: r.docsPoints, total: r.total });
                 return (
                   <tr key={`${r.name}-${i}`} style={{ breakInside: "avoid" }}>
                     <td style={{ paddingRight: "0.12in", whiteSpace: "nowrap", height: rowH }}>{r.name}</td>
@@ -67,7 +68,7 @@ export function EvidenceSourceChart({ dto, compact }: { dto: Pick<EvidenceReport
                       </svg>
                     </td>
                     <td style={{ paddingLeft: "0.1in", fontSize: "9pt", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
-                      GitHub {pctText(r.githubPoints)} · Documents {pctText(r.docsPoints)}
+                      {label}
                     </td>
                   </tr>
                 );

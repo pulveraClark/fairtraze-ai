@@ -30,8 +30,8 @@ describe("planEvidenceChart", () => {
 describe("EvidenceSourceChart", () => {
   it("writes the numbers beside each bar (not colour only) and labels every bar", () => {
     render(<EvidenceSourceChart dto={base} compact={false} />);
-    expect(screen.getByText("GitHub 25.0% · Documents 10.0%")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "GitHub 15.0%, Documents 30.0%, total 45.0%" })).toBeTruthy();
+    expect(screen.getByText("25.0% from GitHub + 10.0% from Documents = 35.0%")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "15.0% from GitHub + 30.0% from Documents = 45.0%" })).toBeTruthy();
   });
 
   it("shows the one-line note instead of a chart for a GitHub-only report", () => {

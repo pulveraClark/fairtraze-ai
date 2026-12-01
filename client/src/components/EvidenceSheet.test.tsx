@@ -48,6 +48,31 @@ describe("EvidenceSheet", () => {
     expect(id.style.fontWeight).toBe("700");
   });
 
+  it("Figure 1: each label reads 'A from GitHub + B from Documents = C' and C is the exact Table 1 Combined cell", () => {
+    // 14.0% x 0.55 = 7.7 and 23.1% x 0.45 = 10.395 (rounds to 10.4): the parts must still add up to 18.1.
+    // Cai: 6.0% x 0.55 = 3.3 and 7.3% x 0.45 = 3.285 (3.3) add to 6.6, the Table 1 figure.
+    const members: EvidenceReportDto["members"] = [
+      { name: "Ana Cruz", githubPct: 14, docsPct: 23.1, combinedPct: 18.1, flags: [] },
+      { name: "Ben Reyes", githubPct: 60, docsPct: 40.9, combinedPct: 51.4, flags: [] },
+      { name: "Cai Tan", githubPct: 6, docsPct: 7.3, combinedPct: 6.6, flags: [] },
+    ];
+    render(<EvidenceSheet dto={dto({ weights: { githubPct: 55, docsPct: 45 }, members })} />);
+    const caption = screen.getByTestId("evidence-chart-caption").textContent ?? "";
+    expect(caption).toBe("Each bar is the member's Combined share in Table 1, split into the part from GitHub (55% weight) and the part from Documents (45% weight).");
+    const chart = screen.getByTestId("evidence-source-chart");
+    const labels = within(chart).getAllByText(/ from GitHub \+ .* from Documents = /).map((n) => n.textContent ?? "");
+    expect(labels).toEqual([
+      "7.7% from GitHub + 10.4% from Documents = 18.1%",
+      "33.0% from GitHub + 18.4% from Documents = 51.4%",
+      "3.3% from GitHub + 3.3% from Documents = 6.6%",
+    ]);
+    labels.forEach((text, i) => {
+      const [a, b, c] = (text.match(/[\d.]+(?=%)/g) ?? []).map(Number);
+      expect(Math.round((a + b) * 10)).toBe(Math.round(c * 10));
+      expect(c.toFixed(1)).toBe(members[i].combinedPct.toFixed(1));
+    });
+  });
+
   it("Sources reads GitHub, Documents or GitHub + Documents for the three source types", () => {
     expect(sourcesText("GITHUB")).toBe("GitHub");
     expect(sourcesText("EDITOR")).toBe("Documents");
