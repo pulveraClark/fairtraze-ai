@@ -110,3 +110,22 @@ export function countTasksByMember(
   const withUnassigned = Object.values(unassigned.values).some((n) => n > 0) ? [...rows, unassigned] : rows;
   return withUnassigned.map(({ label, values }) => ({ label, values }));
 }
+
+// ── Commit type mix (chart 2) ────────────────────────────────────────────────────────────────────────
+export const COMMIT_CLASSES = ["structural", "functional", "cosmetic", "trivial"] as const;
+export type CommitClass = (typeof COMMIT_CLASSES)[number];
+export interface CommitMixRow { label: string; values: Record<CommitClass, number> }
+
+type MixShape = Record<CommitClass, number>;
+interface MixMember { studentName: string; commitImpactBreakdown?: MixShape; github?: { commitImpactBreakdown?: MixShape } | null }
+
+/** Each member's stored commit classes (GitHub and Combined reports; Docs-only members have none and are left out). */
+export function commitMixRows(members: ReadonlyArray<MixMember>): CommitMixRow[] {
+  const rows: CommitMixRow[] = [];
+  for (const m of members) {
+    const mix = m.commitImpactBreakdown ?? m.github?.commitImpactBreakdown;
+    if (!mix) continue;
+    rows.push({ label: m.studentName, values: { structural: mix.structural, functional: mix.functional, cosmetic: mix.cosmetic, trivial: mix.trivial } });
+  }
+  return rows;
+}

@@ -5,7 +5,9 @@ import { OUTDATED_CHART_NOTE } from "./ChartMeta";
 import { StackedBars } from "./StackedBars";
 import { useChartDataQuery } from "../../hooks/useChartData";
 import { useTaskBoardQuery } from "../../hooks/useGroupQueries";
-import { countTasksByMember, TASK_STATUS_COLOR } from "../../lib/chartData";
+import { commitMixRows, COMMIT_CLASSES, countTasksByMember, TASK_STATUS_COLOR } from "../../lib/chartData";
+import { CHART_COLORS } from "./Donut";
+import type { AnyScoredMember } from "@shared/types";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@shared/taskTypes";
 
 // The instructor's charts for one group, in short groups with a jump menu. Display only: every number is one
@@ -18,14 +20,38 @@ interface Props {
   projectId: number;
   analyzedAt: string;
   outdated: boolean;
+  /** The members of the stored report (their commit classes are already in it). */
+  members: AnyScoredMember[];
+  /** null for a legacy group: treated as GitHub. */
+  sourceType: string | null;
 }
 
-export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, projectId, analyzedAt, outdated }: Props) {
+export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, projectId, analyzedAt, outdated, members, sourceType }: Props) {
   const chart = useChartDataQuery(projectId, open);
   const board = useTaskBoardQuery(projectId);
   const taskRows = board.data ? countTasksByMember(board.data.tasks, board.data.members) : [];
   const taskSeries = TASK_STATUSES.map((st) => ({ key: st, label: TASK_STATUS_LABELS[st], color: TASK_STATUS_COLOR[st] }));
   const taskEmpty = board.isError ? "Could not load the tasks. Close and try again." : board.isLoading ? "Loading…" : (board.data?.tasks.length ?? 0) === 0 ? "No tasks yet." : null;
+  const mixRows = commitMixRows(members as never);
+  const mixSeries = COMMIT_CLASSES.map((k, i) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: [CHART_COLORS[0], CHART_COLORS[1], CHART_COLORS[2], CHART_COLORS[7]][i] }));
+  const mixGroup = sourceType === "EDITOR" ? [] : [{
+    id: "type",
+    title: "Type of work",
+    children: (
+      <ChartCard
+        title="Commit type mix"
+        help="Each commit is sorted by size and kind: structural (new files or many files), functional (an ordinary source change), cosmetic (formatting or tiny edits) or trivial. Only the newest 100 commits per member are sorted. It shows what kind of change was recorded, not whether it was good."
+        empty={mixRows.length === 0 ? "No commits have been sorted yet." : null}
+        table={{
+          caption: "Commits by type per member",
+          columns: ["Member", ...mixSeries.map((s) => s.label)],
+          rows: mixRows.map((r) => [r.label, ...COMMIT_CLASSES.map((k) => r.values[k])]),
+        }}
+      >
+        <StackedBars rows={mixRows} series={mixSeries} ariaLabel="Commits by type per member" />
+      </ChartCard>
+    ),
+  }];
   const wait = chart.isError ? "Could not load the charts. Close and try again." : "Loading…";
 
   return (
@@ -49,6 +75,7 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
             <ChartCard title="Activity calendar" help="Days with commits or editing sessions. Recorded activity, not quality." empty={wait}><span /></ChartCard>
           ),
         },
+        ...mixGroup,
         {
           id: "tasks",
           title: "Tasks",

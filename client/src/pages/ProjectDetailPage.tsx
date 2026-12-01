@@ -714,6 +714,8 @@ export function ProjectDetailPage({ projectId }: Props) {
                   projectId={projectId}
                   analyzedAt={stored.analyzedAt}
                   outdated={reportStale || !!stored.rulesOutdated}
+                  members={stored.report.members}
+                  sourceType={sourceType}
                 />
               </Suspense>
             )}

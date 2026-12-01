@@ -13,9 +13,23 @@ const data = {
   members: [{ userId: 1, name: "Ana" }, { userId: 2, name: "Ben" }],
   activity: { "1": { github: [{ d: "2026-11-02", n: 3 }] }, "2": { docs: [{ d: "2026-11-03", n: 2 }] } },
 };
-const props = { open: true, onClose: () => {}, projectId: 4, analyzedAt: new Date(Date.now() - 2 * 3600_000).toISOString() };
+const members = [
+  { studentName: "Ana", commitImpactBreakdown: { structural: 2, functional: 5, cosmetic: 1, trivial: 0 } },
+  { studentName: "Ben", github: { commitImpactBreakdown: { structural: 0, functional: 3, cosmetic: 0, trivial: 4 } } },
+  { studentName: "Cai" },
+] as never;
+const props = { members, sourceType: "COMBINED" as const, open: true, onClose: () => {}, projectId: 4, analyzedAt: new Date(Date.now() - 2 * 3600_000).toISOString() };
 
 describe("InstructorChartsPanel", () => {
+  it("commit type mix: one bar per member with commit classes (Combined members read their GitHub part)", async () => {
+    state.data = data; state.isError = false; board.data = { members: [], tasks: [] };
+    render(<InstructorChartsPanel {...props} outdated={false} />);
+    await userEvent.setup().click(within(screen.getByRole("navigation", { name: "Chart groups" })).getByRole("button", { name: "Type of work" }));
+    expect(screen.getByRole("img", { name: "Ana: Structural 2 · Functional 5 · Cosmetic 1 · Trivial 0" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Ben: Structural 0 · Functional 3 · Cosmetic 0 · Trivial 4" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /^Cai:/ })).toBeNull();
+  });
+
   it("tasks per member: counts by status with an unassigned row, in its own group", async () => {
     state.data = data; state.isError = false;
     board.data = {
