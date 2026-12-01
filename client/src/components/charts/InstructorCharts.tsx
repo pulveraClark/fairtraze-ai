@@ -4,6 +4,10 @@ import { ActivityCalendarCard } from "./ActivityCalendarCard";
 import { ShareOverTimeCard } from "./ShareOverTimeCard";
 import { OUTDATED_CHART_NOTE } from "./ChartMeta";
 import { StackedBars } from "./StackedBars";
+import { BriefCoverageCard } from "./BriefCoverageCard";
+import { useAuth } from "../../context/AuthContext";
+import { useRequirementMarks } from "../../hooks/useRequirementMarks";
+import type { AiBriefCheck } from "../../lib/aiReview";
 import { useChartDataQuery } from "../../hooks/useChartData";
 import { useTaskBoardQuery } from "../../hooks/useGroupQueries";
 import { commitMixRows, COMMIT_CLASSES, countTasksByMember, TASK_STATUS_COLOR } from "../../lib/chartData";
@@ -25,10 +29,14 @@ interface Props {
   members: AnyScoredMember[];
   /** null for a legacy group: treated as GitHub. */
   sourceType: string | null;
+  /** The stored instructions check (from the report's AI review), if one exists. */
+  briefCheck?: AiBriefCheck;
 }
 
-export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, projectId, analyzedAt, outdated, members, sourceType }: Props) {
+export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, projectId, analyzedAt, outdated, members, sourceType, briefCheck }: Props) {
   const chart = useChartDataQuery(projectId, open);
+  const { token } = useAuth();
+  const marks = useRequirementMarks(projectId, token, "instructor");
   const board = useTaskBoardQuery(projectId);
   const taskRows = board.data ? countTasksByMember(board.data.tasks, board.data.members) : [];
   const taskSeries = TASK_STATUSES.map((st) => ({ key: st, label: TASK_STATUS_LABELS[st], color: TASK_STATUS_COLOR[st] }));
@@ -84,6 +92,11 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
           ),
         },
         ...mixGroup,
+        {
+          id: "ai",
+          title: "AI review",
+          children: <BriefCoverageCard check={briefCheck} marks={marks.marks} />,
+        },
         {
           id: "tasks",
           title: "Tasks",

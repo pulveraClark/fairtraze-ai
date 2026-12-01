@@ -5,6 +5,8 @@ import InstructorChartsPanel from "./InstructorCharts";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
 vi.mock("../../hooks/useChartData", () => ({ useChartDataQuery: () => state }));
+vi.mock("../../hooks/useRequirementMarks", () => ({ useRequirementMarks: () => ({ marks: [] }) }));
+vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ token: "t" }) }));
 const board = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false, isError: false }));
 vi.mock("../../hooks/useGroupQueries", () => ({ useTaskBoardQuery: () => board }));
 
@@ -69,6 +71,6 @@ describe("InstructorChartsPanel", () => {
   it("says it could not load when the request fails", () => {
     state.data = undefined; state.isError = true;
     render(<InstructorChartsPanel {...props} outdated={false} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/Could not load the charts/);
+    expect(screen.getAllByTestId("chart-empty").map((e) => e.textContent).join(" ")).toMatch(/Could not load the charts/);
   });
 });

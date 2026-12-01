@@ -716,6 +716,7 @@ export function ProjectDetailPage({ projectId }: Props) {
                   outdated={reportStale || !!stored.rulesOutdated}
                   members={stored.report.members}
                   sourceType={sourceType}
+                  briefCheck={aiReview.data?.enabled ? aiReview.data.briefCheck : undefined}
                 />
               </Suspense>
             )}
