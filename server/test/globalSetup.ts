@@ -2,6 +2,7 @@ import { execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import { assertTestDatabase } from "./testDbGuard.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../.env.test") });
@@ -10,6 +11,8 @@ dotenv.config({ path: path.resolve(__dirname, "../.env.test") });
 // migrations to the dedicated Neon test branch so the schema never drifts
 // from what the tests assume.
 export async function setup(): Promise<void> {
+  // Must stay the first thing: nothing below may touch a database before this passes.
+  assertTestDatabase();
   const dbUrl = process.env.TEST_DATABASE_URL;
   if (!dbUrl) {
     console.warn(

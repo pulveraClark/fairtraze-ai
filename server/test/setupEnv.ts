@@ -1,4 +1,8 @@
 import { afterAll, afterEach, vi } from "vitest";
+import { assertTestDatabase } from "./testDbGuard.js";
+
+// First thing in every test file: refuse before anything can touch or truncate a database.
+assertTestDatabase();
 
 // Never hit Gemini, GitHub, or Resend from a test run — these are external
 // services with cost/flakiness/non-determinism, unlike the real Postgres
@@ -36,6 +40,7 @@ vi.mock("../src/lib/email.js", () => ({
 
 afterEach(async () => {
   if (!process.env.DATABASE_URL) return;
+  assertTestDatabase(); // again, right before the truncate
   const { prisma } = await import("../src/lib/prisma.js");
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename != '_prisma_migrations'
