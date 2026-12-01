@@ -8,6 +8,7 @@ import { computeDocumentRawStats } from "../collab/editStats.js";
 import { generateAlertsForProject } from "./alerts.js";
 import { notify } from "./notify.js";
 import { countByDay } from "./dayCounts.js";
+import { buildActivityByDay } from "./activityByDay.js";
 import { ASSIGNMENT_CONFIG_SELECT, assignmentScoringConfig } from "./scoringConfig.js";
 import { linkCommitsBestEffort } from "./taskCommitLinks.js";
 import type { RawMemberStats, RawDocumentMemberStats, AnalyzeResponse, TeamReport, ProjectScoringConfig, DocumentScoredMember } from "@shared/types.js";
@@ -298,7 +299,7 @@ async function runAnalysisUnlocked(projectId: number, { progress, actorInstructo
         projectId,
         gini:      report.gini,
         teamHealth: report.teamHealth,
-        content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins: [], scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras }),
+        content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins: [], scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras, activityByDay: buildActivityByDay({ roster, documentRaw: rawMembers }) }),
       },
     });
 
@@ -395,7 +396,7 @@ async function runAnalysisUnlocked(projectId: number, { progress, actorInstructo
         projectId,
         gini:      report.gini,
         teamHealth: report.teamHealth,
-        content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras }),
+        content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras, activityByDay: buildActivityByDay({ roster, githubRaw, documentRaw }) }),
       },
     });
 
@@ -495,7 +496,7 @@ async function runAnalysisUnlocked(projectId: number, { progress, actorInstructo
       projectId,
       gini:      report.gini,
       teamHealth: report.teamHealth,
-      content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras }),
+      content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras, activityByDay: buildActivityByDay({ roster: project.groupMemberships.map((m) => ({ userId: m.user.id, githubUsername: m.user.githubUsername ?? "" })), githubRaw: rawMembers }) }),
     },
   });
 
