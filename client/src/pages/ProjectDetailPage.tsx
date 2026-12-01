@@ -1,6 +1,8 @@
 import { HISTORY_HINT } from "../lib/docActionHints";
 import { AppFooter } from "../components/AppFooter";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useCallback, useRef } from "react";
+import { ChartsButton } from "../components/charts/ChartsButton";
+import { useChartsPanel } from "../hooks/useChartsPanel";
 import type { StoredReportResponse, ProjectSummaryItem, ProjectScoringConfig, AnyScoredMember } from "@shared/types";
 import { useAuth } from "../context/AuthContext";
 import { computeAssignmentBenchmark } from "../lib/benchmark";
@@ -52,6 +54,8 @@ type Tab = GroupTab;
 interface Props {
   projectId: number;
 }
+
+const InstructorChartsPanel = lazy(() => import("../components/charts/InstructorCharts"));
 
 export function ProjectDetailPage({ projectId }: Props) {
   const { navigate }  = useRouter();
@@ -280,6 +284,8 @@ export function ProjectDetailPage({ projectId }: Props) {
   // Selected by name (the list's own key) so a refreshed report resolves to the current member object.
   const [selectedName, setSelectedName]     = useState<string | null>(null);
   const [drawerOpener, setDrawerOpener]     = useState<HTMLElement | null>(null);
+  const charts = useChartsPanel();
+  const chartsBtn = useRef<HTMLButtonElement>(null);
   const [openedName, setOpenedName]         = useState<string | null>(null);
 
   const noRepo = repoMissingFromServer || (!!projectMeta && repoNotLinked(projectMeta));
@@ -694,9 +700,23 @@ export function ProjectDetailPage({ projectId }: Props) {
               aiSummaryState={aiReview.data?.canGenerate ? workSummaryState(aiReview.data) : null}
               generator={isAdmin ? undefined : aiGenerator}
               hasNarrative={!!narrativeText}
+              headerAction={isAdmin || noActivity ? undefined : <ChartsButton ref={chartsBtn} onClick={charts.openPanel} expanded={charts.open} />}
               findingsNote={aiReview.data?.enabled && aiReview.data.status === "PARTIAL" ? reviewStatusLine(aiReview.data) : null}
               onOpen={(m, el) => { setDrawerOpener(el); setOpenedName(m.studentName); setSelectedName(m.studentName); }}
             />
+
+            {charts.open && !isAdmin && (
+              <Suspense fallback={null}>
+                <InstructorChartsPanel
+                  open
+                  onClose={charts.closePanel}
+                  restoreFocusTo={chartsBtn.current}
+                  projectId={projectId}
+                  analyzedAt={stored.analyzedAt}
+                  outdated={reportStale || !!stored.rulesOutdated}
+                />
+              </Suspense>
+            )}
 
             {/* AI report, then the project instructions check inside it. Keyed to projectId so it always reflects the current group */}
             <Narrative

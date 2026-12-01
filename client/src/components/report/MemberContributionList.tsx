@@ -35,6 +35,8 @@ interface Props {
   hasNarrative?: boolean;
   /** "Early data" (low): flag pills render grey with the same words. Display only. */
   mutedFlags?: boolean;
+  /** Extra control at the right of the header (the "View charts" button). */
+  headerAction?: React.ReactNode;
 }
 
 /** Role chips: leader + functional roles, text only (context, never a score input). */
@@ -55,7 +57,7 @@ export function RoleChips({ info }: { info: MemberRoleInfo | undefined }) {
   );
 }
 
-export function MemberContributionList({ members, memberRoles, disputedMembers, resolvedFlagOutcomes, onOpen, thresholds, aiSummaryState, generator, hasNarrative = false, findingsNote, mutedFlags = false }: Props) {
+export function MemberContributionList({ members, memberRoles, disputedMembers, resolvedFlagOutcomes, onOpen, thresholds, aiSummaryState, generator, hasNarrative = false, findingsNote, mutedFlags = false, headerAction }: Props) {
   // Busy until 90 s have passed; then the button works again and the wording changes.
   const slow = !!generator?.slow;
   const reviewRunning = aiSummaryState === "running";
@@ -90,6 +92,8 @@ export function MemberContributionList({ members, memberRoles, disputedMembers, 
             </p>
           )}
         </div>
+        <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto sm:justify-end">
+        {headerAction}
         {generator && (
           <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
             {/* Always in the page, so a screen reader hears the change. Focus never moves. */}
@@ -109,6 +113,7 @@ export function MemberContributionList({ members, memberRoles, disputedMembers, 
             <p className="text-xs leading-normal text-slate-700 sm:text-right">{AI_BUTTON_NOTE}</p>
           </div>
         )}
+        </div>
       </div>
       <ul className="divide-y divide-slate-200">
         {members.map((m) => {
