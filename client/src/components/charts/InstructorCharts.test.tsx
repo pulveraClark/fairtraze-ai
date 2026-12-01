@@ -3,7 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import InstructorChartsPanel from "./InstructorCharts";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
-vi.mock("../../hooks/useChartData", () => ({ useChartDataQuery: () => state }));
+const quality = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false, isError: false }));
+vi.mock("../../hooks/useChartData", () => ({ useChartDataQuery: () => state, useQualityDataQuery: () => quality }));
 vi.mock("../../hooks/useRequirementMarks", () => ({ useRequirementMarks: () => ({ marks: [] }) }));
 vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ token: "t" }) }));
 const board = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false, isError: false }));
@@ -43,12 +44,12 @@ describe("InstructorChartsPanel", () => {
     expect(screen.getByRole("img", { name: /Unassigned: To do 1/ })).toBeTruthy();
   });
 
-  it("shows 5 cards in one grid (a sixth slot stays empty) and no jump menu", () => {
+  it("shows 6 cards in one grid, Quality signals filling the sixth slot, and no jump menu", () => {
     state.data = data; state.isError = false; board.data = { members: [], tasks: [] };
     render(<InstructorChartsPanel {...props} outdated={false} />);
     const grid = screen.getByTestId("chart-grid");
     expect(within(grid).getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual([
-      "Share over time", "Commit type mix", "Brief check coverage", "Activity calendar", "Tasks per member",
+      "Share over time", "Commit type mix", "Brief check coverage", "Activity calendar", "Tasks per member", "Quality signals",
     ]);
     expect(screen.queryByRole("navigation", { name: "Chart groups" })).toBeNull();
     expect(within(grid).queryByText(/Last analyzed/)).toBeNull();

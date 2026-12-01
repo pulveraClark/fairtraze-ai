@@ -9,7 +9,8 @@ import { BriefCoverageCard } from "./BriefCoverageCard";
 import { useAuth } from "../../context/AuthContext";
 import { useRequirementMarks } from "../../hooks/useRequirementMarks";
 import type { AiBriefCheck } from "../../lib/aiReview";
-import { useChartDataQuery } from "../../hooks/useChartData";
+import { useChartDataQuery, useQualityDataQuery } from "../../hooks/useChartData";
+import { QualitySignalsCard } from "./QualitySignalsCard";
 import { useTaskBoardQuery } from "../../hooks/useGroupQueries";
 import { commitMixRows, COMMIT_CLASSES, countTasksByMember, TASK_STATUS_COLOR } from "../../lib/chartData";
 import { CHART_COLORS } from "./Donut";
@@ -36,6 +37,7 @@ interface Props extends ChartNav {
 
 export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, projectId, analyzedAt, outdated, members, sourceType, briefCheck, chartId, onEnlarge, onBack }: Props) {
   const chart = useChartDataQuery(projectId, open);
+  const quality = useQualityDataQuery(projectId, open);
   const { token } = useAuth();
   const marks = useRequirementMarks(projectId, token, "instructor");
   const board = useTaskBoardQuery(projectId);
@@ -111,6 +113,7 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
         </ChartCard>
       ),
     },
+    { id: "quality-signals", title: "Quality signals", node: <QualitySignalsCard data={quality.data} isLoading={quality.isLoading} isError={quality.isError} /> },
   ];
 
   return (

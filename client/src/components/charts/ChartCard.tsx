@@ -58,6 +58,8 @@ interface Props {
   loading?: boolean;
   /** The same numbers as a table, for when the chart fails to draw. */
   table?: ChartTableData;
+  /** Optional short neutral badge under the title (e.g. "Signals, not scores"). */
+  badge?: string;
   children: ReactNode;
 }
 
@@ -72,7 +74,7 @@ function Skeleton() {
   );
 }
 
-export function ChartCard({ title, help, empty, loading = false, table, children }: Props) {
+export function ChartCard({ title, help, empty, loading = false, table, badge, children }: Props) {
   const meta = useChartMeta();
   const cell = useChartCell();
   const body = loading ? <Skeleton /> : empty ? (
@@ -95,7 +97,10 @@ export function ChartCard({ title, help, empty, loading = false, table, children
   return (
     <section className={`${CARD} ft-chart-card flex h-full flex-col p-4`} aria-label={title}>
       <div className="mb-2 flex items-start justify-between gap-2">
-        <h3 className="text-base font-semibold leading-snug text-slate-900">{title}</h3>
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold leading-snug text-slate-900">{title}</h3>
+          {badge && <span className="mt-1 inline-block rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-800">{badge}</span>}
+        </div>
         <span className="flex shrink-0 items-center gap-1">
           <InfoTip label={`About ${title}`} portal>{help}</InfoTip>
           {cell.onEnlarge && cell.id && !cell.enlarged && !loading && !empty && (
