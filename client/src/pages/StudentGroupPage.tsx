@@ -248,6 +248,7 @@ const FUNCTIONAL_ROLE_META: Record<string, { label: string; activeClass: string;
 };
 
 const LeaderChartsPanel = lazy(() => import("../components/charts/LeaderCharts"));
+const MemberChartsPanel = lazy(() => import("../components/charts/MemberCharts"));
 
 export function StudentGroupPage({ projectId }: { projectId: number }) {
   const { token, user } = useAuth();
@@ -866,7 +867,28 @@ export function StudentGroupPage({ projectId }: { projectId: number }) {
 
                 {/* Members see their own overall share in one compact tile; the leader's is the "You" row below */}
                 {report.myContribution && !report.noActivity && membership.role === "MEMBER" && (
-                  <YourShareTile share={report.myContribution.contributionShare} memberCount={report.memberCount} onOpen={(el) => { memberOpener.current = el; setOpenMemberId(user?.id ?? null); }} />
+                  <div className="space-y-2">
+                    <YourShareTile share={report.myContribution.contributionShare} memberCount={report.memberCount} onOpen={(el) => { memberOpener.current = el; setOpenMemberId(user?.id ?? null); }} />
+                    <div className="flex justify-end">
+                      <ChartsButton ref={chartsBtn} onClick={charts.openPanel} expanded={charts.open} />
+                    </div>
+                  </div>
+                )}
+                {/* Plain member: "My charts" (own numbers only). The leader keeps the team charts above. */}
+                {membership.role === "MEMBER" && report.myContribution && !report.noActivity && charts.open && (
+                  <Suspense fallback={null}>
+                    <MemberChartsPanel
+                      open
+                      onClose={charts.closePanel}
+                      chartId={charts.chartId}
+                      onEnlarge={charts.openChart}
+                      onBack={charts.backToGrid}
+                      restoreFocusTo={chartsBtn.current}
+                      projectId={project.id}
+                      analyzedAt={report.analyzedAt}
+                      outdated={!!data.rulesOutdated}
+                    />
+                  </Suspense>
                 )}
 
                 {/* Stats grid */}
