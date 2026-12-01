@@ -2,6 +2,9 @@ import type { QualityDataDto } from "@shared/chartData";
 import { KIND_LABELS, QUALITY_HELP } from "@shared/qualitySignals";
 import { ChartCard, ChartTable, type ChartTableData } from "./ChartCard";
 import { useChartCell } from "./ChartMeta";
+import { instructionsSummary } from "../../lib/aiSummary";
+import type { AiBriefCheck } from "../../lib/aiReview";
+import type { RequirementMark } from "../../lib/requirementMarks";
 
 // Instructor-only "Quality signals". Signals describe the KIND of work; they are not scores and change no result.
 // Neutral colours only. Compact table on the grid, all details when enlarged.
@@ -10,6 +13,17 @@ interface Props {
   data?: QualityDataDto;
   isLoading: boolean;
   isError: boolean;
+  /** The stored instructions check, if any: only its counts are used (no new AI call). */
+  briefCheck?: AiBriefCheck;
+  marks?: RequirementMark[];
+}
+
+/** One pointer line to the existing "Brief check coverage" card; null when there is no check or it listed nothing. */
+export function briefLine(check: AiBriefCheck | undefined, marks: RequirementMark[] = []): string | null {
+  if (!check) return null;
+  const s = instructionsSummary(check.requirements, marks);
+  if (s.total === 0) return null;
+  return `Instructions check: ${s.found} of ${s.total} requirements covered. See "Brief check coverage".`;
 }
 
 export const QUALITY_BADGE = "Signals, not scores";
@@ -40,7 +54,7 @@ export function qualityTable(data: QualityDataDto, detailed: boolean): ChartTabl
   return { caption: "Quality signals per member", columns, rows };
 }
 
-function Body({ data }: { data: QualityDataDto }) {
+function Body({ data, brief }: { data: QualityDataDto; brief: string | null }) {
   const { enlarged } = useChartCell();
   const docs = docsLine(data);
   return (
@@ -48,11 +62,13 @@ function Body({ data }: { data: QualityDataDto }) {
       {data.members.length > 0 && data.noTestFiles && <p className="text-sm text-slate-800">{NO_TESTS_LINE}</p>}
       {data.members.length > 0 && <ChartTable data={qualityTable(data, enlarged)} />}
       {docs && <p className="text-sm text-slate-800" data-testid="quality-docs">{docs}</p>}
+      {brief && <p className="text-sm text-slate-800" data-testid="quality-brief">{brief}</p>}
     </div>
   );
 }
 
-export function QualitySignalsCard({ data, isLoading, isError }: Props) {
+export function QualitySignalsCard({ data, isLoading, isError, briefCheck, marks }: Props) {
+  const brief = briefLine(briefCheck, marks);
   const empty = isError
     ? "Could not load the quality signals. Close and try again."
     : data && data.members.length === 0 && !docsLine(data)
@@ -67,7 +83,7 @@ export function QualitySignalsCard({ data, isLoading, isError }: Props) {
       empty={empty}
       table={data ? qualityTable(data, true) : undefined}
     >
-      {data ? <Body data={data} /> : <span />}
+      {data ? <Body data={data} brief={brief} /> : <span />}
     </ChartCard>
   );
 }

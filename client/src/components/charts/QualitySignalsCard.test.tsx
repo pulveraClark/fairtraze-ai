@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { QualitySignalsCard, qualityTable, docsLine, NO_TESTS_LINE, QUALITY_BADGE, HIGH_TASKS_COLUMN } from "./QualitySignalsCard";
+import { QualitySignalsCard, qualityTable, docsLine, briefLine, NO_TESTS_LINE, QUALITY_BADGE, HIGH_TASKS_COLUMN } from "./QualitySignalsCard";
 import type { QualityDataDto } from "@shared/chartData";
 
 const base: QualityDataDto = {
@@ -43,6 +43,17 @@ describe("QualitySignalsCard", () => {
     expect(docsLine({ ...base, sourceType: "COMBINED", docs: null })).toBe("No document sections yet.");
     expect(docsLine({ ...base, sourceType: "COMBINED", docs: { total: 3, withText: 3, missing: [] } })).toBe("All 3 sections have text.");
     expect(docsLine({ ...base, sourceType: "COMBINED", docs: { total: 9, withText: 1, missing: ["a", "b", "c", "d", "e", "f", "g", "h"] } })).toMatch(/a, b, c, d, e and 3 more\.$/);
+  });
+
+  it("brief pointer: counts only, from the existing check; nothing without a check", () => {
+    expect(briefLine(undefined)).toBeNull();
+    expect(briefLine({ requirements: [] } as never)).toBeNull();
+    const check = { requirements: [
+      { text: "a", status: "FOUND", evidence: [] },
+      { text: "b", status: "NOT_FOUND", evidence: [] },
+    ] } as never;
+    const line = briefLine(check);
+    expect(line).toBe('Instructions check: 1 of 2 requirements covered. See "Brief check coverage".');
   });
 
   it("empty states: loading, error, no members and no docs", () => {

@@ -113,7 +113,7 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
         </ChartCard>
       ),
     },
-    { id: "quality-signals", title: "Quality signals", node: <QualitySignalsCard data={quality.data} isLoading={quality.isLoading} isError={quality.isError} /> },
+    { id: "quality-signals", title: "Quality signals", node: <QualitySignalsCard data={quality.data} isLoading={quality.isLoading} isError={quality.isError} briefCheck={briefCheck} marks={marks.marks} /> },
   ];
 
   return (
