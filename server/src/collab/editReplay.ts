@@ -3,6 +3,7 @@ import type { EditEvent, EditType as PrismaEditType, EditSource } from "@prisma/
 import { EDIT_TYPE_WEIGHT } from "@shared/editClassifier.js";
 import type { EditType } from "@shared/editClassifier.js";
 import { analysisDayOf } from "@shared/analysisDay.js";
+import { insertCountFraction, isRepeatedInsert } from "@shared/docsRules.js";
 
 // Maps the Prisma (uppercase) enum back to the shared (lowercase) key used by EDIT_TYPE_WEIGHT.
 const PRISMA_TO_EDIT_TYPE: Record<PrismaEditType, EditType> = {
@@ -23,6 +24,10 @@ export interface SlotInfo {
   weight: number; // EDIT_TYPE_WEIGHT of the INSERT event that placed this character; 1.0 if unclassified
   source: EditSource; // "LIVE" | "IMPORT" — which pipeline produced the INSERT that placed this character
   day: string; // Asia/Manila calendar day (YYYY-MM-DD) of the INSERT that placed this character
+  // Rules v5: share of this character that counts (1 = fully). 0 for an insert whose exact text this member already
+  // inserted (repeated text); below 1 inside a very large single insert. Absent = 1. See docsCredit.ts.
+  credit?: number;
+  creditReason?: "repeated" | "insert";
 }
 
 export interface ReplayResult {
@@ -79,6 +84,8 @@ export function replayEditEvents(events: EditEvent[]): ReplayResult {
   const restoredByEvent = new Map<number, number>();
   // acting user -> removed text -> the removal (a Map keeps insertion order, so the oldest is first)
   const remembered = new Map<number, Map<string, RememberedRemoval>>();
+  // acting user -> normalised texts of their earlier inserts (repeated-text rule, rules v5)
+  const seenInserts = new Map<number, Set<string>>();
 
   for (const event of events) {
     const at = event.timestamp.getTime();
@@ -100,6 +107,25 @@ export function replayEditEvents(events: EditEvent[]): ReplayResult {
             restored = removal.slots.reduce((n, s) => n + (s.userId !== event.userId ? 1 : 0), 0);
           }
           memory.delete(text); // used up (or too old to ever match)
+        }
+      }
+      if (restored === 0) {
+        // Rules v5 credit for newly written text: an exact repeat of the member's own earlier insert counts 0; a very
+        // large single insert counts in full up to DOCS_INSERT_FULL_CHARS and at a reduced rate beyond.
+        let seen = seenInserts.get(event.userId);
+        if (!seen) {
+          seen = new Set();
+          seenInserts.set(event.userId, seen);
+        }
+        if (text && isRepeatedInsert(text, seen)) {
+          own.credit = 0;
+          own.creditReason = "repeated";
+        } else {
+          const fraction = insertCountFraction(event.length);
+          if (fraction < 1) {
+            own.credit = fraction;
+            own.creditReason = "insert";
+          }
         }
       }
       if (!inserted) inserted = new Array(event.length).fill(own);

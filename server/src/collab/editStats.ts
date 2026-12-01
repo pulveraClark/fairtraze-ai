@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { fetchOrderedEvents, replayEditEvents } from "./editReplay.js";
+import { computeDocsCredit } from "./docsCredit.js";
 import { readPresentImages } from "./imageRegistry.js";
 import { countEligibleImages } from "@shared/imageCredit.js";
 import type { RawDocumentMemberStats } from "@shared/types.js";
@@ -43,23 +44,14 @@ export async function computeDocumentRawStats(
   const events = await fetchOrderedEvents(documentId);
   const { slots, totalInserted, totalDeleted, selfDeleted, editTypeBreakdown } = replayEditEvents(events);
 
+  // Rules v5: weighted and per-day counts come from computeDocsCredit (repeated-text rule, insert rule, per-day cap).
+  // retainedChars stays the plain surviving-character count (display).
+  const credit = computeDocsCredit(slots);
   const retainedChars = new Map<number, number>();
-  const weightedRetainedChars = new Map<number, number>();
   const importedRetainedChars = new Map<number, number>();
-  const importedWeightedRetainedChars = new Map<number, number>();
-  const retainedByDay = new Map<number, Record<string, number>>();
   for (const slot of slots) {
-    if (slot.day) {
-      const days = retainedByDay.get(slot.userId) ?? {};
-      days[slot.day] = (days[slot.day] ?? 0) + 1;
-      retainedByDay.set(slot.userId, days);
-    }
     retainedChars.set(slot.userId, (retainedChars.get(slot.userId) ?? 0) + 1);
-    weightedRetainedChars.set(slot.userId, (weightedRetainedChars.get(slot.userId) ?? 0) + slot.weight);
-    if (slot.source === "IMPORT") {
-      importedRetainedChars.set(slot.userId, (importedRetainedChars.get(slot.userId) ?? 0) + 1);
-      importedWeightedRetainedChars.set(slot.userId, (importedWeightedRetainedChars.get(slot.userId) ?? 0) + slot.weight);
-    }
+    if (slot.source === "IMPORT") importedRetainedChars.set(slot.userId, (importedRetainedChars.get(slot.userId) ?? 0) + 1);
   }
 
   const sessions = await prisma.editSession.findMany({ where: { documentId } });
@@ -97,16 +89,16 @@ export async function computeDocumentRawStats(
       totalInsertedChars: totalInserted.get(r.userId) ?? 0,
       totalDeletedChars: totalDeleted.get(r.userId) ?? 0,
       selfDeletedChars: selfDeleted.get(r.userId) ?? 0,
-      weightedRetainedChars: weightedRetainedChars.get(r.userId) ?? 0,
+      weightedRetainedChars: credit.get(r.userId)?.weighted ?? 0,
       importedRetainedChars: importedRetainedChars.get(r.userId) ?? 0,
-      importedWeightedRetainedChars: importedWeightedRetainedChars.get(r.userId) ?? 0,
+      importedWeightedRetainedChars: credit.get(r.userId)?.importedWeighted ?? 0,
       insertedImageCount: grossImages.get(r.userId) ?? 0,
       countedImageCount: eligibleImages.get(r.userId) ?? 0,
       editTypeBreakdown: editTypeBreakdown.get(r.userId) ?? { ...EMPTY_EDIT_TYPE_BREAKDOWN },
       sessionCount: sess.count,
       liveSessionCount: sess.liveCount,
       sessionDates: sess.dates,
-      retainedCharsByDay: retainedByDay.get(r.userId) ?? {},
+      retainedCharsByDay: credit.get(r.userId)?.countedByDay ?? {},
     };
   });
 }
