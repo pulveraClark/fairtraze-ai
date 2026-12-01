@@ -105,13 +105,14 @@ export const MEMBER_TONES: readonly Tone[] = [
 ];
 
 /**
- * Tone per member, keyed by user id (never by rank or by the order a chart lists them): the member with the
- * lowest id gets the first tone, the next id the next tone. A newer member gets the next free tone and nobody
- * else changes colour. Beyond eight members the tones repeat; the name is always written beside the colour.
+ * Tone for a member's colour slot. The server numbers the slot (0, 1, 2...) by the order members joined the group
+ * (join time, then membership id), so a new member takes the next slot and nobody else changes colour; the chart's
+ * own ordering (by share, by name) never matters. If an earlier member leaves, later members may move up one slot.
+ * Beyond eight members the tones repeat; the name is always written beside the colour.
  */
-export function memberToneMap(userIds: readonly number[]): Map<number, Tone> {
-  const sorted = [...new Set(userIds)].sort((a, b) => a - b);
-  return new Map(sorted.map((id, i) => [id, MEMBER_TONES[i % MEMBER_TONES.length]]));
+export function toneForSlot(slot: number): Tone {
+  const n = MEMBER_TONES.length;
+  return MEMBER_TONES[((Math.trunc(slot) % n) + n) % n];
 }
 
 /** Account categories in the admin charts: identity tones with labels; "Deactivated" is gray. */

@@ -9,6 +9,8 @@ export interface CurrentPerson {
   name: string;
   githubUsername: string | null;
   deleted: boolean;
+  /** Display colour slot (0, 1, 2...): the order members joined the group. Only set when the rows carry join data. */
+  colorIndex?: number;
 }
 
 export interface StoredNameRef {
@@ -106,7 +108,20 @@ export function withCurrentNames<R extends TeamReport<AnyScoredMember>>(
 
 /** Current people from group-membership rows that already carry the user's name (no extra query). */
 export function currentPeopleFrom(
-  rows: ReadonlyArray<{ userId: number; user: { name: string; githubUsername: string | null; deletedAt: Date | null } }>,
+  rows: ReadonlyArray<{ id?: number; joinedAt?: Date; userId: number; user: { name: string; githubUsername: string | null; deletedAt: Date | null } }>,
 ): Map<number, CurrentPerson> {
-  return new Map(rows.map((r) => [r.userId, { name: r.user.name, githubUsername: r.user.githubUsername, deleted: r.user.deletedAt != null }]));
+  // Colour slot = position when sorted by join time, then membership id. Only the slot leaves the server, never the date.
+  const withJoin = rows.every((r) => r.joinedAt instanceof Date && typeof r.id === "number");
+  const slot = new Map<number, number>();
+  if (withJoin) {
+    [...rows]
+      .sort((a, b) => a.joinedAt!.getTime() - b.joinedAt!.getTime() || a.id! - b.id!)
+      .forEach((r, i) => slot.set(r.userId, i));
+  }
+  return new Map(rows.map((r) => [r.userId, {
+    name: r.user.name,
+    githubUsername: r.user.githubUsername,
+    deleted: r.user.deletedAt != null,
+    ...(slot.has(r.userId) ? { colorIndex: slot.get(r.userId)! } : {}),
+  }]));
 }

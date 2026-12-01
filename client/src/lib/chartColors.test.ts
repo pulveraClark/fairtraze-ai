@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { contrastRatio } from "./contrast";
 import {
   ACCOUNT_STATUS, BRIEF, CALENDAR_LEVELS, COMMIT_TYPE, MEMBER_TONES, QUALITY, SOURCE_PANEL, STATUS, TASK_STATUS, TRACK,
-  WHITE, allTones, edgeFor, memberToneMap, type Tone,
+  WHITE, allTones, edgeFor, toneForSlot, type Tone,
 } from "./chartColors";
 
 // Colour maths: WCAG contrast, CIE Lab dE76 and Machado 2009 colour-blind simulation (same method as collabColors.test.ts).
@@ -132,11 +132,9 @@ describe("chart colours", () => {
     }
   });
 
-  it("a member's colour follows the user id, not the order or the group size", () => {
-    const base = memberToneMap([40, 12, 77]);
-    expect(memberToneMap([77, 40, 12]).get(40)).toBe(base.get(40));
-    const grown = memberToneMap([12, 40, 77, 90]);
-    for (const id of [12, 40, 77]) expect(grown.get(id)).toBe(base.get(id));
-    expect(grown.get(90)).toBe(MEMBER_TONES[3]);
+  it("a colour slot maps to one tone, and slots past eight repeat", () => {
+    MEMBER_TONES.forEach((tone, i) => expect(toneForSlot(i)).toBe(tone));
+    expect(toneForSlot(8)).toBe(MEMBER_TONES[0]);
+    expect(toneForSlot(-1)).toBe(MEMBER_TONES[7]);
   });
 });

@@ -67,7 +67,8 @@ describe("GET /api/groups/:id/chart-data", () => {
     for (const user of [s.leader, s.instructor]) {
       const res = await get(s, user);
       expect(res.status).toBe(200);
-      expect(keysOf(res.body).filter((k) => /gini|band|index|health|flag|narrative|ai|hint/i.test(k))).toEqual([]);
+      // colorIndex is the one allowed field with "index" in its name: a colour slot, nothing about scores.
+      expect(keysOf(res.body).filter((k) => k !== "colorIndex" && /gini|band|index|health|flag|narrative|ai|hint/i.test(k))).toEqual([]);
       const text = JSON.stringify(res.body);
       expect(text).not.toMatch(/gini|0\.3137|moderate risk|healthy|worth a look|free-rider|overload|commits|additions/i);
       expect(Object.keys(res.body).sort()).toEqual(
@@ -231,6 +232,29 @@ describe("GET /api/groups/:id/chart-data/me", () => {
     expect(none.status).toBe(200);
     expect(none.body.analyzedAt).toBeNull();
     expect(none.body.history).toEqual([]);
+  });
+
+  it("members carry exactly one new field, colorIndex (join order, then membership id), and never a join date", async () => {
+    const s = await setup();
+    // The member joined first; the leader's row is later. Same time for a tie-break check is covered by the id order.
+    await prisma.groupMembership.updateMany({ where: { projectId: s.project.id, userId: s.member.id }, data: { joinedAt: new Date("2026-01-01T00:00:00Z") } });
+    await prisma.groupMembership.updateMany({ where: { projectId: s.project.id, userId: s.leader.id }, data: { joinedAt: new Date("2026-01-02T00:00:00Z") } });
+    for (const user of [s.leader, s.instructor]) {
+      const res = await get(s, user);
+      expect(res.status).toBe(200);
+      for (const m of res.body.members) expect(Object.keys(m).sort()).toEqual(["colorIndex", "name", "userId"]);
+      const slot = (id: number) => res.body.members.find((m: { userId: number }) => m.userId === id).colorIndex;
+      expect(slot(s.member.id)).toBe(0);
+      expect(slot(s.leader.id)).toBe(1);
+      expect(JSON.stringify(res.body)).not.toMatch(/joinedAt|2026-01-0[12]/);
+    }
+    // A member who joins later takes the next slot; nobody else changes.
+    const { user: late } = await createUser({ systemRole: "STUDENT" });
+    await createMembership(late.id, s.project.id, "MEMBER");
+    const after = await get(s, s.leader);
+    const slotAfter = (id: number) => after.body.members.find((m: { userId: number }) => m.userId === id)?.colorIndex;
+    expect(slotAfter(s.member.id)).toBe(0);
+    expect(slotAfter(s.leader.id)).toBe(1);
   });
 
   it("the leader/instructor route keeps its own answer (a plain member is still 403 there)", async () => {

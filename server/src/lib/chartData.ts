@@ -84,7 +84,7 @@ export function buildChartData(
   if (latestStored?.report) {
     for (const m of withCurrentNames(latestStored.report, people).members) {
       const id = resolveUserId(m as { userId?: number; githubUsername?: string }, people);
-      if (id !== null) members.push({ userId: id, name: m.studentName });
+      if (id !== null) members.push({ userId: id, name: m.studentName, colorIndex: people.get(id)?.colorIndex ?? members.length });
     }
   }
 

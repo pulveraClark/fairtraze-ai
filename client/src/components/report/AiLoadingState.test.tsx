@@ -42,7 +42,7 @@ describe("AI findings loading state", () => {
     const btn = screen.getByRole("button", { name: "Generating…" }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
     expect(btn.getAttribute("aria-busy")).toBe("true");
-    expect(btn.className).toContain("min-h-10");
+    expect(btn.className).toContain("min-h-9");
   });
 
   it("shows the status text, the hints and 3 skeleton lines; the leave line only in Member contributions", () => {

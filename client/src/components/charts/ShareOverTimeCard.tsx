@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { ChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
 import { Donut } from "./Donut";
-import { CHART_SURFACE, EQUAL_LINE, memberToneMap, edgeFor } from "../../lib/chartColors";
+import { CHART_SURFACE, EQUAL_LINE, toneForSlot, edgeFor } from "../../lib/chartColors";
 import { stackBands } from "../../lib/chartData";
 import { FOCUS_LIGHT } from "../ui/styles";
 
@@ -33,9 +33,9 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   const points = unit === "week" ? data.weekHistory : data.history;
   const bands = useMemo(() => stackBands(data, points), [data, points]);
   const n = data.members.length;
-  // Colour follows the member (by user id), never the order the chart lists them in.
-  const tones = useMemo(() => memberToneMap(data.members.map((m) => m.userId)), [data.members]);
-  const colorOf = (userId: number) => tones.get(userId)!.fill;
+  // Colour follows the member's slot from the server (join order), never the order the chart lists them in.
+  const slots = useMemo(() => new Map(data.members.map((m, k) => [m.userId, m.colorIndex ?? k])), [data.members]);
+  const colorOf = (userId: number) => toneForSlot(slots.get(userId) ?? 0).fill;
   const x = (i: number) => (points.length === 1 ? 0 : (i / (points.length - 1)) * W);
   const y = (v: number) => H - (Math.min(100, Math.max(0, v)) / 100) * H;
 

@@ -8,6 +8,8 @@ export interface ChartMember {
   userId: number;
   /** Current display name. */
   name: string;
+  /** Colour slot 0, 1, 2... in the order members joined the group (the date itself is never sent). */
+  colorIndex: number;
 }
 
 /** One analysis run (the last of its day or week). `shares` is percent (0-100, one decimal) by userId. */

@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import type { ChartDataDto } from "@shared/chartData";
 import { ShareOverTimeCard, pickUnit, SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
 import { stackBands } from "../../lib/chartData";
+import { MEMBER_TONES } from "../../lib/chartColors";
 
-const members = [{ userId: 1, name: "Ana" }, { userId: 2, name: "Ben" }];
+const members = [{ userId: 1, name: "Ana", colorIndex: 0 }, { userId: 2, name: "Ben", colorIndex: 1 }];
 const data: ChartDataDto = {
   sourceType: "GITHUB", analyzedAt: "2026-11-09T02:00:00Z", rulesOutdated: false, equalSharePct: 50, members, activity: {},
   history: [
@@ -30,6 +31,16 @@ describe("stackBands", () => {
 });
 
 describe("ShareOverTimeCard", () => {
+  it("a member's colour follows the colour slot from the server, not the order shown", () => {
+    const swapped: ChartDataDto = { ...data, members: [{ userId: 2, name: "Ben", colorIndex: 1 }, { userId: 1, name: "Ana", colorIndex: 0 }] };
+    const fillOf = (name: string) => (screen.getByText(name).closest("li")?.querySelector("span[aria-hidden]") as HTMLElement).style.background;
+    const { unmount } = render(<ShareOverTimeCard data={swapped} {...props} />);
+    const tone = (i: number) => { const el = document.createElement("i"); el.style.background = MEMBER_TONES[i].fill; return el.style.background; };
+    expect(fillOf("Ana")).toBe(tone(0));
+    expect(fillOf("Ben")).toBe(tone(1));
+    unmount();
+  });
+
   it("ends on the latest report's numbers, written as text, and switches to days", async () => {
     render(<ShareOverTimeCard data={data} {...props} />);
     expect(screen.getByText("Ana").closest("li")?.textContent).toContain("55.0%");

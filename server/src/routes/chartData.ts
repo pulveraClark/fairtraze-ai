@@ -37,7 +37,7 @@ chartDataRouter.get(
         id: true,
         assignment: { select: { sourceType: true, classSection: { select: { instructorId: true } } } },
         groupMemberships: {
-          select: { userId: true, role: true, user: { select: { name: true, githubUsername: true, deletedAt: true } } },
+          select: { id: true, joinedAt: true, userId: true, role: true, user: { select: { name: true, githubUsername: true, deletedAt: true } } },
         },
       },
     });

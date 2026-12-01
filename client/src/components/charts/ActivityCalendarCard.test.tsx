@@ -8,7 +8,7 @@ const activity = {
   "1": { github: [{ d: "2026-11-02", n: 3 }], docs: [{ d: "2026-11-03", n: 1 }] },
   "2": { github: [{ d: "2026-11-03", n: 2 }, { d: "2026-11-30", n: 1 }] },
 };
-const members = [{ userId: 1, name: "Ana" }, { userId: 2, name: "Ben" }];
+const members = [{ userId: 1, name: "Ana", colorIndex: 0 }, { userId: 2, name: "Ben", colorIndex: 1 }];
 
 describe("calendar helpers", () => {
   it("sums commits and sessions per day, for the group or one member", () => {
