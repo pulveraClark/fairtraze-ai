@@ -94,7 +94,7 @@ export function ChartCard({ title, help, empty, loading = false, table, children
       <div className="mb-2 flex items-start justify-between gap-2">
         <h3 className="text-base font-semibold leading-snug text-slate-900">{title}</h3>
         <span className="flex shrink-0 items-center gap-1">
-          <InfoTip label={`About ${title}`}>{help}</InfoTip>
+          <InfoTip label={`About ${title}`} portal>{help}</InfoTip>
           {cell.onEnlarge && cell.id && !cell.enlarged && !loading && !empty && (
             <button
               type="button"

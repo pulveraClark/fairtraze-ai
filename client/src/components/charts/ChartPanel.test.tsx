@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen, act, within } from "@testing-library/react";
+import { render, screen, act, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef } from "react";
 import { ChartPanel } from "./ChartPanel";
@@ -11,6 +11,7 @@ import { Donut, percentText } from "./Donut";
 import { segmentWidths, StackedBars } from "./StackedBars";
 import { useChartsPanel, hasChartsParam, chartIdFromSearch, withChartsParam } from "../../hooks/useChartsPanel";
 import { OUTDATED_CHART_NOTE } from "./ChartMeta";
+import { placeTip } from "../ui/InfoTip";
 
 function Boom(): never { throw new Error("draw failed"); }
 
@@ -231,5 +232,90 @@ describe("motion styles", () => {
     expect(outside).not.toContain("ft-chart-card-in");
     // Nothing loops.
     expect(block).not.toContain("infinite");
+  });
+});
+
+describe("(?) tooltips on the cards", () => {
+  const open = async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "View charts" }));
+    return user;
+  };
+
+  it("is drawn outside the card (on document.body), so no neighbouring card can cover it", async () => {
+    const user = await open();
+    const card = screen.getByRole("region", { name: "Good chart" });
+    await user.click(screen.getByRole("button", { name: "About Good chart" }));
+    const tip = screen.getByRole("tooltip");
+    expect(tip.textContent).toContain("recorded activity");
+    expect(card.contains(tip)).toBe(false);
+    expect(tip.parentElement).toBe(document.body);
+    // Still reachable: the trigger names it, and nothing hides it from screen readers.
+    expect(screen.getByRole("button", { name: "About Good chart" }).getAttribute("aria-describedby")).toBe(tip.id);
+    expect(tip.closest("[aria-hidden='true']")).toBeNull();
+  });
+
+  it("the enlarged view uses the same portalled tooltip", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Enlarge Good chart" }));
+    await user.click(screen.getByRole("button", { name: "About Good chart" }));
+    expect(screen.getByRole("tooltip").parentElement).toBe(document.body);
+  });
+
+  it("touch: tapping (?) opens it, tapping it again closes it, tapping elsewhere closes it", async () => {
+    await open();
+    const trigger = screen.getByRole("button", { name: "About Good chart" });
+    const tap = (el: Element) => { fireEvent.pointerDown(el, { pointerType: "touch" }); fireEvent.click(el); };
+    tap(trigger);
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    tap(trigger);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    tap(trigger);
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    fireEvent.pointerDown(screen.getByTestId("chart-grid"), { pointerType: "touch" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("opens on keyboard focus and on hover; closes on blur and after the pointer leaves", async () => {
+    const user = await open();
+    const trigger = screen.getByRole("button", { name: "About Good chart" });
+    act(() => trigger.focus());
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    act(() => trigger.blur());
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await user.hover(trigger);
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+    await user.unhover(trigger);
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("Esc closes the tooltip first and leaves the panel open; the next Esc closes the panel", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "About Good chart" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("placeTip", () => {
+  const size = { width: 256, height: 100 };
+  const viewport = { width: 400, height: 600 };
+  it("goes below the trigger by default", () => {
+    expect(placeTip({ top: 100, bottom: 120, left: 50 }, size, viewport)).toMatchObject({ top: 126, left: 50, placement: "below" });
+  });
+  it("flips above when there is no room below", () => {
+    const p = placeTip({ top: 560, bottom: 580, left: 50 }, size, viewport);
+    expect(p.placement).toBe("above");
+    expect(p.top).toBe(560 - 6 - 100);
+  });
+  it("shifts left so it never leaves the right edge, and right so it never leaves the left edge", () => {
+    expect(placeTip({ top: 100, bottom: 120, left: 380 }, size, viewport).left).toBe(400 - 256 - 8);
+    expect(placeTip({ top: 100, bottom: 120, left: -20 }, size, viewport).left).toBe(8);
   });
 });
