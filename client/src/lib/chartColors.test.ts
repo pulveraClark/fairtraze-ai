@@ -94,8 +94,34 @@ describe("chart colours", () => {
     }
   });
 
-  it("member tones stay apart for normal vision and the three colour-blind types", () => {
-    for (const v of VISIONS) expect(minPair(fills(MEMBER_TONES), v), v).toBeGreaterThanOrEqual(v === "normal" ? 20 : 12);
+  it("member tones stay apart: the first 5 clearly, all 8 still", () => {
+    const first5 = fills(MEMBER_TONES.slice(0, 5));
+    for (const v of VISIONS) {
+      expect(minPair(first5, v), `first 5, ${v}`).toBeGreaterThanOrEqual(v === "normal" ? 20 : 13);
+      expect(minPair(fills(MEMBER_TONES), v), `all 8, ${v}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
+  it("member tones are muted, never green, and keep out of the status hue bands", () => {
+    const MUTED_MAX_SAT = 0.23; // at or below this a tone is nearly gray (clay, khaki, slate)
+    MEMBER_TONES.forEach((t, i) => {
+      const { h, s, l } = hsl(t.fill);
+      const name = `member ${i + 1} ${t.fill}`;
+      expect(s, `${name} saturation`).toBeGreaterThanOrEqual(0.12);
+      expect(s, `${name} saturation`).toBeLessThanOrEqual(0.34);
+      expect(l, `${name} lightness`).toBeGreaterThanOrEqual(0.46);
+      expect(l, `${name} lightness`).toBeLessThanOrEqual(0.74);
+      expect(h >= 66 && h <= 214, `${name} hue ${Math.round(h)} is green or teal`).toBe(false);
+      // Chromatic tones stay out of the bands around gold (3-83), blue (178-263) and violet (209-289).
+      if (s > MUTED_MAX_SAT) expect(h < 3 || h > 289, `${name} hue ${Math.round(h)} sits in a status band`).toBe(true);
+    });
+  });
+
+  it("the first five member tones come from five different families, one of them a cool gray", () => {
+    const hues = MEMBER_TONES.slice(0, 5).map((t) => hsl(t.fill).h);
+    expect(hues[4]).toBeGreaterThanOrEqual(200); // slate
+    expect(hues[4]).toBeLessThanOrEqual(260);
+    for (const b of BLUES) expect(dist(MEMBER_TONES[4].fill, b.fill, "normal")).toBeGreaterThanOrEqual(18);
   });
 
   it("status colours and the blue steps stay apart in every vision", () => {

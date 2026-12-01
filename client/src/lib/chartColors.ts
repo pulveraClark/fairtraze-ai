@@ -88,17 +88,20 @@ export const SOURCE_PANEL = {
 } as const;
 
 // ── Members: identity only ───────────────────────────────────────────────────────────────────────────
-// Eight soft tones, picked so none is the hue of a status colour or a blue step (checked in chartColors.test.ts,
-// also with colour-blind simulation). The first is a warm rose-brown, not blue.
+// Eight muted tones (saturation 12 to 34%, lightness 46 to 74%), picked so none is green and none is the hue of a
+// status colour or a blue step (checked in chartColors.test.ts, also with colour-blind simulation).
+// The first five come from five different families (rose, clay-brown, khaki, orchid, slate) and are the most
+// different from each other; plum, mauve and dusty pink follow as 6 to 8. Chromatic tones stay in the plum-rose
+// hue range; muted neutrals (clay, khaki, slate) may sit elsewhere because they are nearly gray.
 export const MEMBER_TONES: readonly Tone[] = [
-  tone("#B27676", INK),
-  tone("#8EB540", INK),
-  tone("#ECECCA", INK),
-  tone("#E2ACE2", INK),
-  tone("#86863C", INK),
-  tone("#60C783", INK),
-  tone("#C76094", INK),
-  tone("#8ECCAD", INK),
+  tone("#B67288", INK), // dusty rose
+  tone("#9C7C63", INK), // clay-brown
+  tone("#C4C6A9", INK), // khaki
+  tone("#CEA1CB", INK), // orchid
+  tone("#7C83AB", INK), // slate
+  tone("#B98DB6", INK), // plum
+  tone("#9F7F9F", INK), // mauve
+  tone("#B98385", INK), // dusty pink
 ];
 
 /**
