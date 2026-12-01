@@ -29,6 +29,9 @@ vi.mock("../hooks/useInvalidateOnAlertCount", () => ({ useInvalidateOnAlertCount
 vi.mock("../components/tasks/TasksTab", () => ({ TasksTab: () => <div>tasks-board</div> }));
 vi.mock("../components/DocumentGate", () => ({ DocumentGate: () => <div>docs-editor</div> }));
 vi.mock("../components/GroupManageModal", () => ({ GroupManageModal: () => <div>manage-modal</div> }));
+// The two chart panels are stubbed so the test sees which one a role gets; their own tests cover the contents.
+vi.mock("../components/charts/MemberCharts", () => ({ default: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="My charts">member-panel</div> : null) }));
+vi.mock("../components/charts/LeaderCharts", () => ({ default: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Team charts">leader-panel</div> : null) }));
 
 export function groupFixture(over: Record<string, unknown> = {}) {
   return {
@@ -83,10 +86,19 @@ describe("StudentGroupPage", () => {
     expect(screen.queryByRole("button", { name: "Print evidence report" })).toBeNull();
   });
 
-  it("a plain member has no View charts button; the leader of a group with a team view has one", () => {
+  it("a plain member opens \"My charts\" and sees no team panel, instructor chart card or teammate data; the leader gets the team panel", async () => {
     window.history.pushState({}, "", REPORT);
     renderPage();
-    expect(screen.queryByRole("button", { name: "View charts" })).toBeNull();
+    // The one shared button opens the member's own panel.
+    await userEvent.setup().click(screen.getByRole("button", { name: "View charts" }));
+    expect(await screen.findByRole("dialog", { name: "My charts" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Team charts" })).toBeNull();
+    for (const instructorOnly of ["Share over time", "Commit type mix", "Quality signals", "Tasks per member", "Brief check coverage", "Activity calendar"]) {
+      expect(screen.queryByText(instructorOnly)).toBeNull();
+    }
+    // The member payload has no team view: no teammate name or share is on the page.
+    expect(screen.queryByText("Ana Cruz's team")).toBeNull();
+    expect((state.data as { report: { team?: unknown } }).report.team).toBeUndefined();
     cleanup();
     state.data = groupFixture({
       membership: { role: "LEADER", functionalRoles: ["DEVELOPER"], joinedAt: "", roleSuggestion: null },
@@ -96,7 +108,9 @@ describe("StudentGroupPage", () => {
       },
     });
     renderPage();
-    expect(screen.getByRole("button", { name: "View charts" })).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "View charts" }));
+    expect(await screen.findByRole("dialog", { name: "Team charts" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "My charts" })).toBeNull();
   });
 
   // LDR-05
