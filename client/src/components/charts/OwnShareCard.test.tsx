@@ -18,6 +18,29 @@ const data: MemberChartDataDto = {
 };
 const props = { title: "My share over time", help: "Recorded activity, not quality." };
 
+describe("OwnShareCard Day/Week toggle stays usable", () => {
+  const sameWeek = { ...data, weekHistory: data.weekHistory.slice(0, 1) };
+  it("Day -> Week -> Day by mouse and keyboard; the buttons never leave", async () => {
+    const user = userEvent.setup();
+    render(<OwnShareCard data={sameWeek} {...props} />);
+    const week = screen.getByRole("button", { name: "Week" });
+    const day = screen.getByRole("button", { name: "Day" });
+    expect(day.getAttribute("aria-pressed")).toBe("true");
+    await user.click(week);
+    expect(screen.getByTestId("chart-empty").textContent).toBe("Not enough weekly history yet. Switch to Day to see the trend.");
+    expect(screen.getByRole("button", { name: "Week" })).toBe(week);
+    expect(screen.getByRole("button", { name: "Day" })).toBe(day);
+    day.focus();
+    await user.keyboard("{Enter}");
+    expect(day.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("chart-empty")).toBeNull();
+    week.focus();
+    await user.keyboard(" ");
+    expect(week.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(week);
+  });
+});
+
 describe("OwnShareCard", () => {
   it("ends on the latest share, written as text, with the equal-share reference, and switches to days", async () => {
     render(<OwnShareCard data={data} {...props} />);

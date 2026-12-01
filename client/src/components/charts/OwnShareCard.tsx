@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { MemberChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
-import { FOCUS_LIGHT } from "../ui/styles";
+import { UnitToggle, unitEmptyText, type TimeUnit } from "./UnitToggle";
 import { CHART_SURFACE, EQUAL_LINE, MEMBER_TONES } from "../../lib/chartColors";
 import { SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
 
@@ -24,7 +24,7 @@ export function ownShareScaleMax(shares: number[], equalSharePct: number): numbe
 }
 
 export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; title: string; help: string }) {
-  const [unit, setUnit] = useState<"week" | "day">(() => (new Set(data.history.map((p) => p.day)).size >= 2 && new Set(data.weekHistory.map((p) => p.day)).size < 2 ? "day" : "week"));
+  const [unit, setUnit] = useState<TimeUnit>(() => (new Set(data.history.map((p) => p.day)).size >= 2 && new Set(data.weekHistory.map((p) => p.day)).size < 2 ? "day" : "week"));
   const points = unit === "week" ? data.weekHistory : data.history;
   const max = ownShareScaleMax(points.map((p) => p.sharePct), data.equalSharePct);
   const x = (i: number) => (points.length === 1 ? 0 : (i / (points.length - 1)) * W);
@@ -46,7 +46,7 @@ export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; 
   }
 
   const empty = points.length < MIN_POINTS
-    ? `Not enough history yet. Check again after the next analysis on a different ${unit === "week" ? "week" : "day"}.`
+    ? unitEmptyText(unit)
     : null;
 
   const table = {
@@ -56,22 +56,7 @@ export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; 
   };
 
   return (
-    <ChartCard title={title} help={help} empty={empty} table={table}>
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-800">
-        <span className="font-medium">By</span>
-        {(["week", "day"] as const).map((u) => (
-          <button
-            key={u}
-            type="button"
-            aria-pressed={unit === u}
-            onClick={() => setUnit(u)}
-            className={`min-h-9 rounded-lg border px-3 text-sm font-medium ${FOCUS_LIGHT} ${unit === u ? "border-indigo-700 bg-indigo-700 text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"}`}
-          >
-            {u === "week" ? "Week" : "Day"}
-          </button>
-        ))}
-      </div>
-
+    <ChartCard title={title} help={help} empty={empty} table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${latest === null ? "no share" : `${latest.toFixed(1)} percent`} at the latest analysis; an equal split is ${data.equalSharePct} percent`}>
         <g className="ft-area-reveal">

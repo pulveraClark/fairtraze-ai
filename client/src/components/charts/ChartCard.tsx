@@ -60,6 +60,8 @@ interface Props {
   table?: ChartTableData;
   /** Optional short neutral badge under the title (e.g. "Signals, not scores"). */
   badge?: string;
+  /** Always shown above the body (also while it is empty or loading), e.g. a Day/Week toggle that must never vanish. */
+  controls?: ReactNode;
   children: ReactNode;
 }
 
@@ -74,7 +76,7 @@ function Skeleton() {
   );
 }
 
-export function ChartCard({ title, help, empty, loading = false, table, badge, children }: Props) {
+export function ChartCard({ title, help, empty, loading = false, table, badge, controls, children }: Props) {
   const meta = useChartMeta();
   const cell = useChartCell();
   const body = loading ? <Skeleton /> : empty ? (
@@ -122,6 +124,7 @@ export function ChartCard({ title, help, empty, loading = false, table, badge, c
           {meta.outdatedNote && <p className="text-sm font-medium text-amber-900" role="note">{meta.outdatedNote}</p>}
         </div>
       )}
+      {controls}
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>
     </section>
   );

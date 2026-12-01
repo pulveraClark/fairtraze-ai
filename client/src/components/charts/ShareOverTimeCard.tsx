@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import type { ChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
 import { Donut } from "./Donut";
-import { CHART_SURFACE, EQUAL_LINE, toneForSlot, edgeFor } from "../../lib/chartColors";
+import { CHART_SURFACE, EQUAL_LINE, WHITE, toneForSlot, edgeFor } from "../../lib/chartColors";
 import { stackBands } from "../../lib/chartData";
-import { FOCUS_LIGHT } from "../ui/styles";
+import { UnitToggle, unitEmptyText, type TimeUnit } from "./UnitToggle";
 
 // Stacked area of each member's share over time, one point per analysis run (the last run of each day or
 // week), so the right-hand end is the share the report already shows. Dashed lines mark an equal split.
@@ -29,7 +29,7 @@ export function pickUnit(data: Pick<ChartDataDto, "history" | "weekHistory">): "
 const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; title: string; help: string }) {
-  const [unit, setUnit] = useState<"week" | "day">(() => pickUnit(data));
+  const [unit, setUnit] = useState<TimeUnit>(() => pickUnit(data));
   const points = unit === "week" ? data.weekHistory : data.history;
   const bands = useMemo(() => stackBands(data, points), [data, points]);
   const n = data.members.length;
@@ -48,7 +48,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
 
   const empty = n === 0 ? "Not enough history yet. Check again after the next analysis."
     : noTrend && !latestPoint ? NO_CURRENT_SHARE
-    : !noTrend && points.length < MIN_POINTS ? `Not enough history yet. Check again after the next analysis on a different ${unit === "week" ? "week" : "day"}.`
+    : !noTrend && points.length < MIN_POINTS ? unitEmptyText(unit)
     : null;
 
   if (noTrend && latestPoint && n > 0) {
@@ -79,29 +79,14 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   };
 
   return (
-    <ChartCard title={title} help={help} empty={empty} table={table}>
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-800">
-        <span className="font-medium">By</span>
-        {(["week", "day"] as const).map((u) => (
-          <button
-            key={u}
-            type="button"
-            aria-pressed={unit === u}
-            onClick={() => setUnit(u)}
-            className={`min-h-9 rounded-lg border px-3 text-sm font-medium ${FOCUS_LIGHT} ${unit === u ? "border-indigo-700 bg-indigo-700 text-white" : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"}`}
-          >
-            {u === "week" ? "Week" : "Day"}
-          </button>
-        ))}
-      </div>
-
+    <ChartCard title={title} help={help} empty={empty} table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${bands.map((b) => `${b.name} ${b.latest === null ? "no share" : `${b.latest.toFixed(1)} percent`}`).join(", ")} at the latest analysis`}>
         <g className="ft-area-reveal">
         {bands.map((b) => {
           const top = b.points.map((p, i) => `${x(i)},${y(p.upper)}`);
           const bottom = [...b.points].map((p, i) => `${x(i)},${y(p.lower)}`).reverse();
-          return <polygon key={b.userId} points={[...top, ...bottom].join(" ")} fill={colorOf(b.userId)} stroke="#ffffff" strokeWidth="1" vectorEffect="non-scaling-stroke" />;
+          return <polygon key={b.userId} points={[...top, ...bottom].join(" ")} fill={colorOf(b.userId)} stroke={WHITE} strokeWidth="1" vectorEffect="non-scaling-stroke" />;
         })}
         {n > 1 && Array.from({ length: n - 1 }, (_, i) => (
           <line key={i} x1="0" x2={W} y1={y(((i + 1) / n) * 100)} y2={y(((i + 1) / n) * 100)} stroke={EQUAL_LINE} strokeWidth="1.5" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />

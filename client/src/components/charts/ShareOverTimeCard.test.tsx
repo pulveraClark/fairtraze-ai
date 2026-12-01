@@ -30,6 +30,45 @@ describe("stackBands", () => {
   });
 });
 
+describe("Day/Week toggle stays usable (user control and freedom)", () => {
+  const sameWeek = { ...data, weekHistory: data.weekHistory.slice(0, 1) };
+  const buttons = () => [screen.getByRole("button", { name: "Week" }), screen.getByRole("button", { name: "Day" })];
+
+  it("Day -> Week -> Day: the buttons stay in place and Week explains how to get back", async () => {
+    const user = userEvent.setup();
+    render(<ShareOverTimeCard data={sameWeek} {...props} />);
+    const [week, day] = buttons();
+    expect(day.getAttribute("aria-pressed")).toBe("true");
+    await user.click(week);
+    // Week has fewer than 2 points: the message shows, the same two buttons are still mounted.
+    expect(screen.getByTestId("chart-empty").textContent).toBe("Not enough weekly history yet. Switch to Day to see the trend.");
+    expect(buttons()[0]).toBe(week);
+    expect(buttons()[1]).toBe(day);
+    expect(week.getAttribute("aria-pressed")).toBe("true");
+    await user.click(day);
+    expect(day.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("chart-empty")).toBeNull();
+    expect(screen.getByRole("img", { name: /Ana 55.0 percent/ })).toBeTruthy();
+  });
+
+  it("works from the keyboard: Tab to the buttons, Enter and Space switch, focus is kept", async () => {
+    const user = userEvent.setup();
+    render(<ShareOverTimeCard data={sameWeek} {...props} />);
+    const [week, day] = buttons();
+    week.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("chart-empty")).toBeTruthy();
+    expect(document.activeElement).toBe(week);
+    await user.tab({ shift: true }); // back out and in again: the buttons are still reachable
+    await user.tab();
+    day.focus();
+    await user.keyboard(" ");
+    expect(day.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("chart-empty")).toBeNull();
+    expect(document.activeElement).toBe(day);
+  });
+});
+
 describe("ShareOverTimeCard", () => {
   it("a member's colour follows the colour slot from the server, not the order shown", () => {
     const swapped: ChartDataDto = { ...data, members: [{ userId: 2, name: "Ben", colorIndex: 1 }, { userId: 1, name: "Ana", colorIndex: 0 }] };
