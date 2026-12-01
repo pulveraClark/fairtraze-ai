@@ -76,7 +76,10 @@ export function ChartCard({ title, help, empty, loading = false, table, children
   const meta = useChartMeta();
   const cell = useChartCell();
   const body = loading ? <Skeleton /> : empty ? (
-    <p className="rounded-lg bg-slate-50 px-3 py-4 text-sm text-slate-700" data-testid="chart-empty">{empty}</p>
+    // Centred in the card, so a card with nothing to draw still looks deliberate next to the others.
+    <div className="flex min-h-40 flex-1 items-center justify-center rounded-lg bg-slate-50 px-4 py-6 text-center">
+      <p className="max-w-xs text-sm leading-relaxed text-slate-700" data-testid="chart-empty">{empty}</p>
+    </div>
   ) : (
     <ChartBoundary
       fallback={
@@ -114,7 +117,7 @@ export function ChartCard({ title, help, empty, loading = false, table, children
           {meta.outdatedNote && <p className="text-sm font-medium text-amber-900" role="note">{meta.outdatedNote}</p>}
         </div>
       )}
-      <div className="min-h-0 flex-1">{body}</div>
+      <div className="flex min-h-0 flex-1 flex-col">{body}</div>
     </section>
   );
 }

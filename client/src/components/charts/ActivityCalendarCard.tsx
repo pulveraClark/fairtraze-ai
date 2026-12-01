@@ -1,7 +1,7 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
-import { calendarWeeks, dayTotals } from "../../lib/chartData";
+import { CALENDAR_MAX_WEEKS, calendarWeeks, dayTotals } from "../../lib/chartData";
 import { FOCUS_LIGHT } from "../ui/styles";
 
 // Calendar heatmap of active days (Asia/Manila days). Each active day shows its count as a number, so the
@@ -23,8 +23,19 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
   const selectId = useId();
   const totals = useMemo(() => dayTotals(data.activity, who === "all" ? null : Number(who)), [data.activity, who]);
   const weeks = useMemo(() => calendarWeeks(totals), [totals]);
-  const activeDays = [...totals.values()].filter((n) => n > 0).length;
-  const rows = [...totals.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([d, n]) => [shortDay(d), n] as [string, number]);
+  // One source for the number and the squares: only the days that are drawn are counted. Older days (beyond the
+  // last 26 weeks) are left out of both, and the label says so only when that happened.
+  const cells = useMemo(() => weeks.flatMap((w) => w.cells).filter((c): c is NonNullable<typeof c> => c !== null), [weeks]);
+  const activeCells = cells.filter((c) => c.count > 0);
+  const activeDays = activeCells.length;
+  const droppedOlder = [...totals.keys()].some((d) => cells.length > 0 && d < cells[0].day);
+  const rows = activeCells.map((c) => [shortDay(c.day), c.count] as [string, number]);
+  // Open on the most recent week, so the latest active days show without sideways scrolling.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [weeks]);
   const hasAny = Object.keys(data.activity).length > 0;
   const empty = !hasAny
     ? "No daily activity is stored for this analysis yet. It appears after the next analysis."
@@ -48,9 +59,11 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
           <option value="all">Whole group</option>
           {data.members.map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
         </select>
-        <span className="tabular-nums text-slate-700" aria-live="polite">{activeDays} active {activeDays === 1 ? "day" : "days"}</span>
+        <span className="tabular-nums text-slate-700" aria-live="polite">
+          {activeDays} active {activeDays === 1 ? "day" : "days"}{droppedOlder ? ` in the last ${CALENDAR_MAX_WEEKS} weeks` : ""}
+        </span>
       </div>
-      <div className="overflow-x-auto pb-1" role="group" aria-label={`${title}: ${activeDays} active days`}>
+      <div ref={scroller} className="ft-chart-fade overflow-x-auto pb-1" role="group" aria-label={`${title}: ${activeDays} active days${droppedOlder ? ` in the last ${CALENDAR_MAX_WEEKS} weeks` : ""}`}>
         <div className="flex gap-1">
           <div className="flex flex-col gap-1 pr-1 text-xs text-slate-700" aria-hidden="true">
             {WEEKDAYS.map((d) => <span key={d} className="flex h-7 items-center">{d}</span>)}
@@ -63,8 +76,7 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
                   title={`${shortDay(c.day)}: ${c.count}`}
                   aria-label={`${shortDay(c.day)}: ${c.count} ${c.count === 1 ? "record" : "records"}`}
                   role="img"
-                  style={{ ["--i" as string]: Math.min(i, 20) }}
-                  className={`ft-cell-in flex h-7 w-7 items-center justify-center rounded border text-xs tabular-nums ${LEVEL_STYLE[c.level]}`}
+                  className={`flex h-7 w-7 items-center justify-center rounded border text-xs tabular-nums ${LEVEL_STYLE[c.level]}`}
                 >
                   {c.count > 0 ? c.count : ""}
                 </span>

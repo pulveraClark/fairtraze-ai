@@ -320,28 +320,43 @@ describe("placeTip", () => {
   });
 });
 
-describe("glass styles", () => {
+describe("solid panel styles", () => {
   const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
-  const glass = css.slice(css.indexOf('"View charts" panel: glass backdrop'), css.indexOf("charts motion: start"));
+  const noComments = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "");
+  const region = noComments(css.slice(css.indexOf('"View charts" panel: grid layout'), css.indexOf("charts motion: end")));
 
-  it("the panel and header are translucent with a blur; the cards stay solid white", () => {
-    expect(glass).toMatch(/\[role="dialog"\]\.ft-chart-panel \{[^}]*rgba\(255, 255, 255, 0\.84\)[^}]*backdrop-filter: blur\(18px\)/);
-    expect(glass).toMatch(/\.ft-chart-header \{[^}]*rgba\(255, 255, 255, 0\.72\)[^}]*backdrop-filter: blur\(10px\)/);
-    expect(glass).toMatch(/\.ft-chart-card \{ background-color: #ffffff; \}/);
+  it("the charts panel styles contain no backdrop-filter, and neither does the Modal or the panel", () => {
+    expect(region.length).toBeGreaterThan(500);
+    expect(region).not.toMatch(/backdrop-filter/i);
+    for (const file of ["src/components/ui/Modal.tsx", "src/components/charts/ChartPanel.tsx", "src/components/charts/ChartCard.tsx"]) {
+      expect(readFileSync(resolve(process.cwd(), file), "utf8")).not.toMatch(/backdrop-(filter|blur)/i);
+    }
   });
 
-  it("has a solid fallback without backdrop-filter, a solid one for reduced transparency, a lighter blur on phones, and none in print", () => {
-    expect(glass).toContain("@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))");
-    expect(glass).toContain("@media (prefers-reduced-transparency: reduce)");
-    expect(glass).toMatch(/@media \(max-width: 639px\) \{[^@]*blur\(8px\)/);
-    expect(glass).toMatch(/@media print \{[^@]*backdrop-filter: none/);
+  it("cards are solid white and contained; only opacity and transform are animated, and nothing keeps its fill afterwards", () => {
+    expect(region).toMatch(/\.ft-chart-card \{ background-color: #ffffff; contain: layout paint; \}/);
+    const motion = noComments(css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)", css.indexOf("charts motion: start")), css.indexOf("charts motion: end")));
+    expect(motion).not.toMatch(/clip-path|box-shadow|filter|width|height|left|top/);
+    expect(motion).not.toMatch(/both|forwards/);
+    expect(motion).toContain("backwards");
+    expect(motion).toContain("@media (prefers-reduced-motion: no-preference)");
   });
 
-  it("the panel passes the glass classes to the Modal", async () => {
+  it("the panel body is a light grey and the panel and header stay the normal white", async () => {
     render(<Harness />);
     await userEvent.setup().click(screen.getByRole("button", { name: "View charts" }));
-    expect(screen.getByRole("dialog").className).toContain("ft-chart-panel");
-    expect(screen.getByTestId("modal-scrim").className).toContain("ft-chart-scrim");
-    expect(document.querySelector(".ft-chart-header")).toBeTruthy();
+    expect(screen.getByTestId("chart-grid").parentElement?.className).toContain("bg-slate-50");
+    expect(screen.getByTestId("modal-scrim").className).toContain("bg-slate-900/60");
+    expect(screen.getByRole("dialog").className).toContain("bg-white");
+  });
+
+  it("an empty card centres its message and has no Enlarge button", async () => {
+    const user = userEvent.setup();
+    render(<ChartCard title="Sparse" help="h" empty="Not enough history yet. Check again after the next analysis on a different day.">{<span>chart</span>}</ChartCard>);
+    const msg = screen.getByTestId("chart-empty");
+    expect(msg.parentElement?.className).toMatch(/items-center/);
+    expect(msg.parentElement?.className).toMatch(/justify-center/);
+    expect(screen.queryByRole("button", { name: /Enlarge/ })).toBeNull();
+    void user;
   });
 });

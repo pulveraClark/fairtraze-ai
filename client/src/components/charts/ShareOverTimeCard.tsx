@@ -24,7 +24,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   const y = (v: number) => H - (Math.min(100, Math.max(0, v)) / 100) * H;
 
   const empty = n === 0 || points.length < MIN_POINTS
-    ? "Not enough history yet. This chart needs at least two analyses on different " + (unit === "week" ? "weeks." : "days.")
+    ? `Not enough history yet. Check again after the next analysis on a different ${unit === "week" ? "week" : "day"}.`
     : null;
 
   const table = {
@@ -50,8 +50,9 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
         ))}
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="ft-area-reveal h-44 w-full rounded-lg bg-slate-50" role="img"
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg bg-slate-50" role="img"
         aria-label={`${title}: ${bands.map((b) => `${b.name} ${b.latest === null ? "no share" : `${b.latest.toFixed(1)} percent`}`).join(", ")} at the latest analysis`}>
+        <g className="ft-area-reveal">
         {bands.map((b, k) => {
           const top = b.points.map((p, i) => `${x(i)},${y(p.upper)}`);
           const bottom = [...b.points].map((p, i) => `${x(i)},${y(p.lower)}`).reverse();
@@ -60,6 +61,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
         {n > 1 && Array.from({ length: n - 1 }, (_, i) => (
           <line key={i} x1="0" x2={W} y1={y(((i + 1) / n) * 100)} y2={y(((i + 1) / n) * 100)} stroke="#0f172a" strokeWidth="1.5" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
         ))}
+        </g>
       </svg>
       <div className="mt-1 flex justify-between text-xs tabular-nums text-slate-700">
         <span>{points.length ? (unit === "week" ? `Week of ${dayLabel(points[0].day)}` : dayLabel(points[0].day)) : ""}</span>

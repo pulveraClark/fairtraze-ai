@@ -642,56 +642,31 @@ body {
   .ft-chart-grid > .ft-chart-card-wrap:last-child:nth-child(odd) { grid-column: auto; }
 }
 
-/* ── "View charts" panel: glass backdrop (outside only; the cards stay solid) ─────────────────────────────
-   The dialog, its header and the dimmed backdrop are translucent with a blur, so the report shows softly behind.
-   The chart cards are solid white, so chart text and colours keep their contrast (4.5:1 or more). Text that sits
-   directly on the panel (the header) is slate-700/900 on at least 84% white, which stays above 6:1 even over
-   the darkest part of the page. Unlayered rules, so they win over the Tailwind utilities on the same elements. */
-.ft-chart-scrim { background-color: rgba(15, 23, 42, 0.32); }
-[role="dialog"].ft-chart-panel {
-  background-color: rgba(255, 255, 255, 0.84);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-  backdrop-filter: blur(18px) saturate(1.15);
-}
-.ft-chart-header {
-  position: sticky; top: 0; z-index: 1;
-  background-color: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-.ft-chart-card { background-color: #ffffff; }
-@media (max-width: 639px) {
-  [role="dialog"].ft-chart-panel { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-  .ft-chart-header { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [role="dialog"].ft-chart-panel, .ft-chart-header { background-color: #ffffff; }
-  .ft-chart-scrim { background-color: rgba(15, 23, 42, 0.6); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  [role="dialog"].ft-chart-panel, .ft-chart-header { background-color: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .ft-chart-scrim { background-color: rgba(15, 23, 42, 0.6); }
-}
-@media print {
-  [role="dialog"].ft-chart-panel, .ft-chart-header { background-color: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
+/* ── "View charts" panel: plain solid surfaces (no glass, no backdrop-filter anywhere in the panel) ─────────
+   The panel and header are the app's normal white, the body a very light grey, and the cards solid white with a
+   border and a light shadow. Cards are contained (layout + paint) so a scrolling panel repaints one card at a time;
+   every control inside a card sits at least 16px (the card padding) from its edge, so no focus ring is clipped.
+   content-visibility is deliberately not used: it needs a size, and the grid rows take their height from content. */
+.ft-chart-card { background-color: #ffffff; contain: layout paint; }
+.ft-chart-card:hover, .ft-chart-card:focus-within { border-color: #818cf8; }
 
 /* charts motion: start. Everything that moves is inside this one rule, so "reduce motion" gets none of it.
-   One-time, under a second, nothing loops, numbers and labels are in the page from the first frame. */
+   One-time, under a second, nothing loops. Only opacity and transform are animated (cheap, compositor-only), and
+   the fill is `backwards`, so once an animation ends nothing is left behind: no kept layer, no kept stacking
+   context. Numbers and labels are in the page from the first frame (shapes grow, text only fades). */
 @media (prefers-reduced-motion: no-preference) {
   @keyframes ft-chart-panel-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
   @keyframes ft-chart-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes ft-chart-fade { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes ft-chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes ft-chart-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-  .ft-chart-panel { animation: ft-chart-panel-in 200ms ease-out both; }
-  .ft-chart-card-wrap { animation: ft-chart-card-in 300ms ease-out both; animation-delay: calc(var(--i, 0) * 60ms); }
-  .ft-chart-fade { animation: ft-chart-fade 250ms ease-out both; }
-  .ft-bar-grow { animation: ft-chart-reveal 500ms ease-out both; }
-  .ft-area-reveal { animation: ft-chart-reveal 600ms ease-out both; }
-  .ft-donut-in { animation: ft-chart-fade 400ms ease-out both; }
-  .ft-cell-in { animation: ft-chart-fade 250ms ease-out both; animation-delay: calc(var(--i, 0) * 15ms); }
-  .ft-chart-card { transition: border-color 150ms ease, box-shadow 150ms ease; }
-  .ft-chart-card:hover, .ft-chart-card:focus-within { border-color: #818cf8; box-shadow: 0 4px 14px rgba(67, 56, 202, 0.12); }
+  .ft-chart-panel { animation: ft-chart-panel-in 200ms ease-out backwards; }
+  .ft-chart-card-wrap { animation: ft-chart-card-in 300ms ease-out backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+  .ft-chart-fade { animation: ft-chart-fade 250ms ease-out backwards; }
+  /* Chart shapes only (a bar segment's colour layer, the area polygons), growing from their left edge. */
+  .ft-bar-grow { transform-origin: 0 50%; animation: ft-chart-grow-x 500ms ease-out backwards; }
+  .ft-area-reveal { transform-box: view-box; transform-origin: 0 100%; animation: ft-chart-grow-x 600ms ease-out backwards; }
+  .ft-donut-in { animation: ft-chart-fade 400ms ease-out backwards; }
+  .ft-chart-card { transition: border-color 150ms ease; }
 }
 /* charts motion: end */

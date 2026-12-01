@@ -27,22 +27,21 @@ interface Props {
   size?: "sm" | "md" | "lg" | "xl";
   /** Extra classes on the dialog panel (for example an open animation). */
   panelClassName?: string;
-  /** Extra classes on the header bar and on the dimmed backdrop (the charts panel's glass look). */
-  headerClassName?: string;
-  scrimClassName?: string;
+  /** Extra classes on the scrolling body (the charts panel gives it a light grey so white cards stand out). */
+  bodyClassName?: string;
 }
 
 const SIZE_CLASS = { sm: "sm:max-w-md", md: "sm:max-w-xl", lg: "sm:max-w-[1040px]", xl: "sm:max-w-[1280px]" } as const;
 
 /** Centered dialog (full screen under 640px): Esc and backdrop close it, Tab is trapped, focus returns to the opener. */
-export function Modal({ open, onClose, title, heading, actions, children, sidebar, restoreFocusTo, scrollKey, size = "lg", panelClassName = "", headerClassName = "", scrimClassName = "" }: Props) {
+export function Modal({ open, onClose, title, heading, actions, children, sidebar, restoreFocusTo, scrollKey, size = "lg", panelClassName = "", bodyClassName = "" }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   useFocusTrap(open, panelRef, onClose, restoreFocusTo);
   useEffect(() => { bodyRef.current?.scrollTo?.({ top: 0 }); }, [scrollKey]);
   if (!open) return null;
   return createPortal(
-    <div className={`fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 print:hidden sm:items-center sm:p-4 ${scrimClassName}`} data-testid="modal-scrim">
+    <div className={`fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/60 print:hidden sm:items-center sm:p-4`} data-testid="modal-scrim">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" data-testid="modal-backdrop" />
       <div
         ref={panelRef}
@@ -51,7 +50,7 @@ export function Modal({ open, onClose, title, heading, actions, children, sideba
         aria-label={title}
         className={`relative flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[min(92vh,56rem)] ${SIZE_CLASS[size]} sm:rounded-xl ${panelClassName}`}
       >
-        <div className={`flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5 ${headerClassName}`}>
+        <div className={`flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5`}>
           <div className="min-w-0 flex-1">
             {heading ?? <h2 className="break-words text-lg font-semibold leading-snug text-slate-900">{title}</h2>}
           </div>
@@ -78,7 +77,7 @@ export function Modal({ open, onClose, title, heading, actions, children, sideba
             <div data-testid="modal-main" className="min-w-0 px-4 py-4 sm:px-5">{children}</div>
           </div>
         ) : (
-          <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+          <div ref={bodyRef} className={`min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 ${bodyClassName}`}>{children}</div>
         )}
       </div>
     </div>,

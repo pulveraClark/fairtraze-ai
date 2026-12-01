@@ -51,15 +51,16 @@ export function StackedBars({ rows, series, ariaLabel }: { rows: BarRow[]; serie
                 <span className="min-w-0 [overflow-wrap:anywhere] font-medium">{r.label}</span>
                 <span className="shrink-0 tabular-nums">{totals[i]}</span>
               </div>
-              <div role="img" aria-label={`${r.label}: ${text}`} className="ft-bar-grow my-1 flex h-6 w-full overflow-hidden rounded bg-slate-100">
+              <div role="img" aria-label={`${r.label}: ${text}`} className="my-1 flex h-6 w-full overflow-hidden rounded bg-slate-100">
                 {segs.map((g, k) => g.value > 0 && (
                   <span
                     key={g.key}
                     title={`${r.label}, ${series[k].label}: ${g.value}`}
-                    className="flex min-w-0 items-center justify-center border-r border-white text-xs font-semibold tabular-nums text-white last:border-r-0"
-                    style={{ width: `${g.widthPct}%`, background: series[k].color }}
+                    className="relative flex min-w-0 items-center justify-center border-r border-white text-xs font-semibold tabular-nums text-white last:border-r-0"
+                    style={{ width: `${g.widthPct}%` }}
                   >
-                    {g.labelled ? g.value : ""}
+                    <span aria-hidden="true" className="ft-bar-grow absolute inset-0" style={{ background: series[k].color }} />
+                    <span className="ft-chart-fade relative">{g.labelled ? g.value : ""}</span>
                   </span>
                 ))}
               </div>

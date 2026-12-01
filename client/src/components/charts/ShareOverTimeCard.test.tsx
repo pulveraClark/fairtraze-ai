@@ -41,6 +41,6 @@ describe("ShareOverTimeCard", () => {
 
   it("explains an empty chart when there is only one analysis", () => {
     render(<ShareOverTimeCard data={{ ...data, weekHistory: data.weekHistory.slice(0, 1) }} {...props} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/at least two analyses/);
+    expect(screen.getByTestId("chart-empty").textContent).toMatch(/Not enough history yet\. Check again after the next analysis/);
   });
 });
