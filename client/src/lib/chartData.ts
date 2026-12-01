@@ -1,5 +1,6 @@
 // Pure helpers that turn data the pages already have into chart rows. Display only; nothing here scores,
 // flags or stores anything.
+import type { ChartDataDto, MemberDayActivity } from "@shared/chartData";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "@shared/taskTypes";
 
 export interface StatusCount { status: TaskStatus; label: string; count: number }
@@ -20,3 +21,73 @@ export const TASK_STATUS_COLOR: Record<TaskStatus, string> = {
   IN_REVIEW: "#b45309",
   DONE: "#0f766e",
 };
+
+// ── Activity calendar (charts 5 and 8) ───────────────────────────────────────────────────────────────
+const DAY_MS = 86_400_000;
+const utc = (day: string): number => {
+  const [y, m, d] = day.split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+};
+const dayString = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/** Activity (commits + editing sessions) per Manila day for one member, or the whole group when `userId` is null. */
+export function dayTotals(activity: ChartDataDto["activity"], userId: number | null): Map<string, number> {
+  const out = new Map<string, number>();
+  const add = (a: MemberDayActivity | undefined) => {
+    for (const list of [a?.github, a?.docs]) for (const x of list ?? []) out.set(x.d, (out.get(x.d) ?? 0) + x.n);
+  };
+  if (userId === null) for (const a of Object.values(activity)) add(a);
+  else add(activity[String(userId)]);
+  return out;
+}
+
+export interface CalendarCell { day: string; count: number; level: 0 | 1 | 2 | 3 | 4 }
+/** Weeks (Monday first) as columns of 7 cells; `null` pads the first and last week. */
+export interface CalendarWeek { cells: Array<CalendarCell | null> }
+
+export const CALENDAR_MAX_WEEKS = 26;
+
+/**
+ * Monday-first calendar from the first to the last active day (at least 4 weeks, at most 26, ending at the last
+ * active day). Level 1-4 is the count relative to the busiest day. Returns [] when there is no activity.
+ */
+export function calendarWeeks(totals: ReadonlyMap<string, number>): CalendarWeek[] {
+  const days = [...totals.keys()].sort();
+  if (days.length === 0) return [];
+  const end = utc(days[days.length - 1]);
+  const start = Math.max(Math.min(utc(days[0]), end - 27 * DAY_MS), end - (CALENDAR_MAX_WEEKS * 7 - 1) * DAY_MS);
+  const max = Math.max(...totals.values());
+  const mondayOf = (ms: number) => ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY_MS;
+  const weeks: CalendarWeek[] = [];
+  for (let weekStart = mondayOf(start); weekStart <= end; weekStart += 7 * DAY_MS) {
+    const cells: Array<CalendarCell | null> = [];
+    for (let i = 0; i < 7; i++) {
+      const ms = weekStart + i * DAY_MS;
+      if (ms < start || ms > end) { cells.push(null); continue; }
+      const day = dayString(ms);
+      const count = totals.get(day) ?? 0;
+      cells.push({ day, count, level: count === 0 ? 0 : (Math.min(4, Math.max(1, Math.ceil((count / max) * 4))) as 1 | 2 | 3 | 4) });
+    }
+    weeks.push({ cells });
+  }
+  return weeks;
+}
+
+// ── Share over time (charts 1 and 7) ─────────────────────────────────────────────────────────────────
+export interface StackBand { userId: number; name: string; points: Array<{ lower: number; upper: number }>; latest: number | null }
+
+/** Stacks each member's share (percent) run by run, in member order. A member missing from a run counts 0. */
+export function stackBands(data: Pick<ChartDataDto, "members">, points: ReadonlyArray<{ shares: Record<string, number> }>): StackBand[] {
+  const running = points.map(() => 0);
+  return data.members.map((m) => {
+    const band: StackBand = { userId: m.userId, name: m.name, points: [], latest: null };
+    points.forEach((p, i) => {
+      const v = p.shares[String(m.userId)] ?? 0;
+      band.points.push({ lower: running[i], upper: running[i] + v });
+      running[i] += v;
+    });
+    const last = points.length ? points[points.length - 1].shares[String(m.userId)] : undefined;
+    band.latest = last ?? null;
+    return band;
+  });
+}

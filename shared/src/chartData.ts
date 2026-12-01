@@ -19,6 +19,11 @@ export interface ShareHistoryPoint {
   shares: Record<string, number>;
 }
 
+/** Activity on one Asia/Manila day: commits (GitHub) or editing sessions (Docs). */
+export interface DayActivity { d: string; n: number }
+
+export interface MemberDayActivity { github?: DayActivity[]; docs?: DayActivity[] }
+
 export interface ChartDataDto {
   sourceType: "GITHUB" | "EDITOR" | "COMBINED";
   /** ISO time of the latest analysis, or null when the group has none. */
@@ -33,6 +38,8 @@ export interface ChartDataDto {
   history: ShareHistoryPoint[];
   /** Same, one point per week (newest 60 weeks). */
   weekHistory: ShareHistoryPoint[];
+  /** Per member (by userId) activity by day, from the latest analysis. Empty for analyses made before it was stored. */
+  activity: Record<string, MemberDayActivity>;
 }
 
 /** Most points a series holds. */

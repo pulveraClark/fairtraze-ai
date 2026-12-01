@@ -1,6 +1,6 @@
 import { analysisDayOf } from "@shared/analysisDay.js";
 import { SCORING_RULES_VERSION, isRulesOutdated } from "@shared/scoringRules.js";
-import { CHART_HISTORY_MAX_POINTS, type ChartDataDto, type ShareHistoryPoint } from "@shared/chartData.js";
+import { CHART_HISTORY_MAX_POINTS, type ChartDataDto, type DayActivity, type MemberDayActivity, type ShareHistoryPoint } from "@shared/chartData.js";
 import type { AnyScoredMember, TeamReport } from "@shared/types.js";
 import { resolveUserId, withCurrentNames, type CurrentPerson } from "./currentNames.js";
 
@@ -14,11 +14,20 @@ export interface StoredRun { generatedAt: Date; content: string | null }
 interface StoredShape {
   report?: TeamReport<AnyScoredMember>;
   scoringRulesVersion?: number;
+  activityByDay?: Record<string, { github?: unknown; docs?: unknown }>;
 }
 
 function parse(content: string | null): StoredShape | null {
   if (!content) return null;
   try { return JSON.parse(content) as StoredShape; } catch { return null; }
+}
+
+/** Copies only well-formed {d, n} entries, so nothing else in a stored object can pass through. */
+function cleanDays(value: unknown): DayActivity[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out = value.filter((x): x is DayActivity => !!x && typeof x.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.d) && Number.isFinite(x.n))
+    .map((x) => ({ d: x.d, n: x.n }));
+  return out.length ? out : undefined;
 }
 
 /** The Monday (YYYY-MM-DD) of the week a Manila day belongs to. */
@@ -77,6 +86,18 @@ export function buildChartData(
     }
   }
 
+  // Activity by day from the latest analysis, only for current members.
+  const activity: Record<string, MemberDayActivity> = {};
+  if (latestStored?.activityByDay) {
+    for (const m of members) {
+      const raw = latestStored.activityByDay[String(m.userId)];
+      if (!raw) continue;
+      const github = cleanDays(raw.github);
+      const docs = cleanDays(raw.docs);
+      if (github || docs) activity[String(m.userId)] = { ...(github ? { github } : {}), ...(docs ? { docs } : {}) };
+    }
+  }
+
   return {
     sourceType,
     analyzedAt: latest ? latest.generatedAt.toISOString() : null,
@@ -85,5 +106,6 @@ export function buildChartData(
     members,
     history: lastPerBucket(dayPoints, CHART_HISTORY_MAX_POINTS),
     weekHistory: lastPerBucket(weekPoints, CHART_HISTORY_MAX_POINTS),
+    activity,
   };
 }

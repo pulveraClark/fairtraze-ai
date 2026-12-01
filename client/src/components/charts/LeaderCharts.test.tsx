@@ -5,6 +5,7 @@ import { countTasksByStatus } from "../../lib/chartData";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isLoading: false, isError: false }));
 vi.mock("../../hooks/useGroupQueries", () => ({ useGroupTasksQuery: () => state }));
+vi.mock("../../hooks/useChartData", () => ({ useChartDataQuery: () => ({ data: undefined, isError: false }) }));
 
 const tasks = [
   { status: "TODO" }, { status: "TODO" }, { status: "IN_PROGRESS" }, { status: "DONE" },
@@ -35,7 +36,7 @@ describe("LeaderChartsPanel: task progress", () => {
     state.data = []; state.isLoading = false; state.isError = false;
     render(<LeaderChartsPanel {...props} outdated />);
     expect(screen.getAllByText(/outdated/i).length).toBeGreaterThan(0);
-    expect(screen.getByTestId("chart-empty").textContent).toBe("No tasks yet.");
+    expect(screen.getAllByTestId("chart-empty").map((e) => e.textContent)).toContain("No tasks yet.");
   });
 
   it("never shows Gini, health or AI wording", () => {

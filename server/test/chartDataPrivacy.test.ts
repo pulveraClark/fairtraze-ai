@@ -18,7 +18,7 @@ function keysOf(node: unknown, out: string[] = []): string[] {
 
 type Seed = Awaited<ReturnType<typeof setup>>;
 
-function content(s: { leader: { id: number }; member: { id: number } }, shares: [number, number], version: number) {
+function content(s: { leader: { id: number }; member: { id: number } }, shares: [number, number], version: number, withActivity = false) {
   const mk = (id: number, name: string, share: number, flags: string[]) => ({
     userId: id, studentName: name, githubUsername: `u${id}`, contributionShare: share, flags,
     commits: 9, additions: 400, deletions: 20, activeDays: 4,
@@ -30,6 +30,10 @@ function content(s: { leader: { id: number }; member: { id: number } }, shares: 
     },
     narrative: POISON,
     scoringRulesVersion: version,
+    ...(withActivity ? { activityByDay: {
+      [s.leader.id]: { github: [{ d: "2026-11-02", n: 3 }], docs: [{ d: "2026-11-03", n: 1 }], secret: "x" },
+      "99999": { github: [{ d: "2026-11-02", n: 9 }] }, // not a member of this group
+    } } : {}),
   });
 }
 
@@ -43,14 +47,14 @@ async function setup() {
   await createMembership(leader.id, project.id, "LEADER");
   await createMembership(member.id, project.id, "MEMBER");
   const s = { leader, member };
-  const run = (iso: string, shares: [number, number], version = SCORING_RULES_VERSION) =>
+  const run = (iso: string, shares: [number, number], version = SCORING_RULES_VERSION, withActivity = false) =>
     prisma.report.create({
-      data: { projectId: project.id, generatedAt: new Date(iso), gini: GINI, teamHealth: "Moderate Risk", content: content(s, shares, version) },
+      data: { projectId: project.id, generatedAt: new Date(iso), gini: GINI, teamHealth: "Moderate Risk", content: content(s, shares, version, withActivity) },
     });
   await run("2026-10-20T02:00:00Z", [0.9, 0.1], SCORING_RULES_VERSION - 1); // older rules: skipped
   await run("2026-11-01T02:00:00Z", [0.7, 0.3]); // same Manila day as the next one: the later run wins
   await run("2026-11-01T10:00:00Z", [0.6, 0.4]);
-  await run("2026-11-09T02:00:00Z", [0.55, 0.45]); // latest
+  await run("2026-11-09T02:00:00Z", [0.55, 0.45], SCORING_RULES_VERSION, true); // latest
   return { instructor, cls, project, leader, member };
 }
 
@@ -67,7 +71,7 @@ describe("GET /api/groups/:id/chart-data", () => {
       const text = JSON.stringify(res.body);
       expect(text).not.toMatch(/gini|0\.3137|moderate risk|healthy|worth a look|free-rider|overload|commits|additions/i);
       expect(Object.keys(res.body).sort()).toEqual(
-        ["analyzedAt", "equalSharePct", "history", "members", "rulesOutdated", "sourceType", "weekHistory"],
+        ["activity", "analyzedAt", "equalSharePct", "history", "members", "rulesOutdated", "sourceType", "weekHistory"],
       );
     }
   });
@@ -84,6 +88,12 @@ describe("GET /api/groups/:id/chart-data", () => {
     expect(res.body.rulesOutdated).toBe(false);
     // Current names, not the names stored in the report.
     expect(res.body.members.map((m: { name: string }) => m.name).sort()).toEqual([s.leader.name, s.member.name].sort());
+  });
+
+  it("activity by day: only the group's members, only day counts", async () => {
+    const s = await setup();
+    const res = await get(s, s.leader);
+    expect(res.body.activity).toEqual({ [String(s.leader.id)]: { github: [{ d: "2026-11-02", n: 3 }], docs: [{ d: "2026-11-03", n: 1 }] } });
   });
 
   it("a group with no analysis answers with empty series", async () => {
