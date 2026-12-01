@@ -1,6 +1,6 @@
 import { analysisDayOf } from "@shared/analysisDay.js";
 import { SCORING_RULES_VERSION, isRulesOutdated } from "@shared/scoringRules.js";
-import { CHART_HISTORY_MAX_POINTS, type ChartDataDto, type DayActivity, type MemberDayActivity, type ShareHistoryPoint } from "@shared/chartData.js";
+import { CHART_HISTORY_MAX_POINTS, type ChartDataDto, type DayActivity, type MemberChartDataDto, type MemberDayActivity, type OwnSharePoint, type ShareHistoryPoint } from "@shared/chartData.js";
 import type { AnyScoredMember, TeamReport } from "@shared/types.js";
 import { resolveUserId, withCurrentNames, type CurrentPerson } from "./currentNames.js";
 
@@ -107,5 +107,62 @@ export function buildChartData(
     history: lastPerBucket(dayPoints, CHART_HISTORY_MAX_POINTS),
     weekHistory: lastPerBucket(weekPoints, CHART_HISTORY_MAX_POINTS),
     activity,
+  };
+}
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function cleanMix(v: unknown): MemberChartDataDto["commitMix"] {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const [structural, functional, cosmetic, trivial] = [num(o.structural), num(o.functional), num(o.cosmetic), num(o.trivial)];
+  if (structural === null || functional === null || cosmetic === null || trivial === null) return null;
+  return { structural, functional, cosmetic, trivial };
+}
+
+/**
+ * The "My charts" payload of ONE member. Matched by user id (resolveUserId), never by name. The requester's
+ * own numbers are copied field by field into the whitelist; nothing of any teammate, and nothing from the
+ * stored report beyond these fields, can reach the response. Display only.
+ */
+export function buildMemberChartData(
+  runs: StoredRun[],
+  sourceType: ChartDataDto["sourceType"],
+  people: ReadonlyMap<number, CurrentPerson>,
+  userId: number,
+): MemberChartDataDto {
+  const all = buildChartData(runs, sourceType, people);
+  const key = String(userId);
+  const own = (points: ShareHistoryPoint[]): OwnSharePoint[] =>
+    points.filter((p) => key in p.shares).map((p) => ({ at: p.at, day: p.day, sharePct: p.shares[key] }));
+
+  let split: MemberChartDataDto["split"] = null;
+  let commitMix: MemberChartDataDto["commitMix"] = null;
+  const latest = [...runs].sort((a, b) => b.generatedAt.getTime() - a.generatedAt.getTime())[0];
+  const stored = latest ? parse(latest.content) : null;
+  const row = stored?.report?.members.find((m) => resolveUserId(m as { userId?: number; githubUsername?: string }, people) === userId);
+  if (row) {
+    const r = row as unknown as Record<string, unknown>;
+    const combined = num(r.contributionShare);
+    const gh = num(r.githubContributionShare);
+    const dc = num(r.documentContributionShare);
+    const wg = num(r.wGitHub);
+    const wd = num(r.wDocs);
+    if (sourceType === "COMBINED" && combined !== null && gh !== null && dc !== null && wg !== null && wd !== null) {
+      split = { githubPct: pct(gh), docsPct: pct(dc), combinedPct: pct(combined), weightGithubPct: Math.round(wg * 100), weightDocsPct: Math.round(wd * 100) };
+    }
+    const github = r.github && typeof r.github === "object" ? (r.github as Record<string, unknown>) : r;
+    commitMix = sourceType === "EDITOR" ? null : cleanMix(github.commitImpactBreakdown);
+  }
+
+  return {
+    sourceType: all.sourceType,
+    analyzedAt: all.analyzedAt,
+    rulesOutdated: all.rulesOutdated,
+    equalSharePct: all.equalSharePct,
+    history: own(all.history),
+    weekHistory: own(all.weekHistory),
+    split,
+    commitMix,
   };
 }

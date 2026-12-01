@@ -4,7 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireRole } from "../middleware/auth.js";
 import { LATEST_REPORT_ORDER } from "../lib/latestReport.js";
 import { currentPeopleFrom } from "../lib/currentNames.js";
-import { buildChartData } from "../lib/chartData.js";
+import { buildChartData, buildMemberChartData } from "../lib/chartData.js";
 
 export const chartDataRouter = Router();
 
@@ -64,5 +64,55 @@ chartDataRouter.get(
     });
 
     res.json(buildChartData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships)));
+  },
+);
+
+// GET /api/groups/:id/chart-data/me
+// "My charts" of a group MEMBER: only the caller's own numbers (MemberChartDataDto whitelist). The caller is
+// matched to their stored row by user id. The instructor, an admin, a non-member and a member of another group
+// all get the same 403. The leader/instructor route above is unchanged.
+chartDataRouter.get(
+  "/api/groups/:id/chart-data/me",
+  ...requireRole("STUDENT"),
+  async (req, res) => {
+    const idResult = z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!idResult.success) {
+      res.status(400).json({ error: "Invalid group id" });
+      return;
+    }
+    const projectId = idResult.data;
+    const userId = req.user!.sub;
+
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        assignment: { select: { sourceType: true } },
+        groupMemberships: {
+          select: { userId: true, user: { select: { name: true, githubUsername: true, deletedAt: true } } },
+        },
+      },
+    });
+    if (!project) {
+      res.status(404).json({ error: "Group not found." });
+      return;
+    }
+    if (!project.groupMemberships.some((m) => m.userId === userId)) {
+      res.status(403).json({ error: "Only members of this group can open its charts." });
+      return;
+    }
+    if (!project.assignment) {
+      res.status(404).json({ error: "This group has no assignment." });
+      return;
+    }
+
+    const runs = await prisma.report.findMany({
+      where: { projectId },
+      orderBy: [...LATEST_REPORT_ORDER],
+      take: MAX_RUNS_READ,
+      select: { generatedAt: true, content: true },
+    });
+
+    res.json(buildMemberChartData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships), userId));
   },
 );

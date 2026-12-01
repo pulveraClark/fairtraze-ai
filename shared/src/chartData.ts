@@ -42,5 +42,33 @@ export interface ChartDataDto {
   activity: Record<string, MemberDayActivity>;
 }
 
+/** One analysis run on the member's own line. `sharePct` is percent (0-100, one decimal). */
+export interface OwnSharePoint {
+  at: string;
+  day: string;
+  sharePct: number;
+}
+
+/**
+ * Shape of GET /api/groups/:id/chart-data/me ("My charts" of a plain member). A WHITELIST of the requesting
+ * member's OWN numbers: no names, no teammates, no Gini, bands, team index, health label, flags or AI text.
+ * Built field by field on the server; never a copy of a stored report.
+ */
+export interface MemberChartDataDto {
+  sourceType: "GITHUB" | "EDITOR" | "COMBINED";
+  analyzedAt: string | null;
+  rulesOutdated: boolean;
+  /** 100 / members, one decimal. */
+  equalSharePct: number;
+  /** Own share per run, oldest first, newest 60 days, current scoring rules only. */
+  history: OwnSharePoint[];
+  /** Same, one point per week (newest 60 weeks). */
+  weekHistory: OwnSharePoint[];
+  /** Own GitHub vs Documents split (COMBINED only, percent, one decimal); null when not available. */
+  split: { githubPct: number; docsPct: number; combinedPct: number; weightGithubPct: number; weightDocsPct: number } | null;
+  /** Own commit-type counts from the newest 100 sampled commits; null when the stored report has none. */
+  commitMix: { structural: number; functional: number; cosmetic: number; trivial: number } | null;
+}
+
 /** Most points a series holds. */
 export const CHART_HISTORY_MAX_POINTS = 60;

@@ -119,3 +119,125 @@ describe("GET /api/groups/:id/chart-data", () => {
     }
   });
 });
+
+// ── "My charts": GET /api/groups/:id/chart-data/me (a member's OWN numbers only) ─────────────────────────────
+const OTHER_NAME = "Zelda Teammate";
+const OTHER_NUMBERS = [81.2, 52.3, 68.2, 60]; // the teammate's GitHub, Docs, Combined and earlier Combined percent
+const MIX = { structural: 2, functional: 7, cosmetic: 1, trivial: 3 };
+
+async function setupMember() {
+  const { user: instructor } = await createUser({ systemRole: "INSTRUCTOR" });
+  const cls = await createClassSection(instructor.id);
+  const asg = await createAssignment(cls.id, { sourceType: "COMBINED" });
+  const project = await createProject({ assignmentId: asg.id });
+  const { user: leader } = await createUser({ systemRole: "STUDENT" });
+  const { user: member } = await createUser({ systemRole: "STUDENT" });
+  await createMembership(leader.id, project.id, "LEADER");
+  await createMembership(member.id, project.id, "MEMBER");
+  const mk = (id: number, name: string, gh: number, dc: number, combined: number, flags: string[]) => ({
+    userId: id, studentName: name, githubUsername: `u${id}`, githubContributionShare: gh, documentContributionShare: dc,
+    contributionShare: combined, wGitHub: 0.55, wDocs: 0.45, flags,
+    github: { commits: 9, additions: 400, commitImpactBreakdown: MIX }, document: { totalInsertedChars: 5000 },
+  });
+  const run = (iso: string, own: number, other: number, version = SCORING_RULES_VERSION) =>
+    prisma.report.create({
+      data: {
+        projectId: project.id, generatedAt: new Date(iso), gini: GINI, teamHealth: "Moderate Risk",
+        content: JSON.stringify({
+          report: {
+            members: [
+              mk(leader.id, OTHER_NAME, 0.8123, 0.5231, other, ["free-rider", "overload"]),
+              mk(member.id, "Old Member Name", 0.2, 0.5, own, ["deadline-driven"]),
+            ],
+            memberCount: 2, gini: GINI, teamHealth: "Moderate Risk",
+          },
+          narrative: POISON,
+          scoringRulesVersion: version,
+        }),
+      },
+    });
+  await run("2026-10-20T02:00:00Z", 0.9, 0.1, SCORING_RULES_VERSION - 1); // older rules: skipped
+  await run("2026-11-01T02:00:00Z", 0.4, 0.6);
+  await run("2026-11-09T02:00:00Z", 0.335, 0.6822); // latest
+  return { instructor, cls, project, leader, member };
+}
+
+function leaves(node: unknown, out: unknown[] = []): unknown[] {
+  if (node && typeof node === "object") for (const v of Object.values(node as Record<string, unknown>)) leaves(v, out);
+  else out.push(node);
+  return out;
+}
+
+const getMe = (s: { project: { id: number } }, user: { id: number }, id = s.project.id) =>
+  request(app).get(`/api/groups/${id}/chart-data/me`).set("Authorization", authHeaderFor(user as never));
+
+describe("GET /api/groups/:id/chart-data/me", () => {
+  it("a plain member gets only their own numbers: no teammate name or share, no Gini, health, flags or AI text", async () => {
+    const s = await setupMember();
+    const res = await getMe(s, s.member);
+    expect(res.status).toBe(200);
+
+    // The exact key set (top level and nested): adding any key makes this fail.
+    expect(Object.keys(res.body).sort()).toEqual(["analyzedAt", "commitMix", "equalSharePct", "history", "rulesOutdated", "sourceType", "split", "weekHistory"]);
+    expect(Object.keys(res.body.split).sort()).toEqual(["combinedPct", "docsPct", "githubPct", "weightDocsPct", "weightGithubPct"]);
+    expect(Object.keys(res.body.commitMix).sort()).toEqual(["cosmetic", "functional", "structural", "trivial"]);
+    for (const p of [...res.body.history, ...res.body.weekHistory]) expect(Object.keys(p).sort()).toEqual(["at", "day", "sharePct"]);
+
+    // Every key and every string/number value, walked.
+    expect(keysOf(res.body).filter((k) => /gini|band|index|health|flag|narrative|ai|hint|name|userId|shares|members/i.test(k))).toEqual([]);
+    const text = JSON.stringify(res.body);
+    expect(text).not.toMatch(/gini|0\.3137|moderate risk|healthy|worth a look|free-rider|overload|deadline-driven|commits|additions/i);
+    expect(text).not.toContain(OTHER_NAME);
+    expect(text).not.toContain("Old Member Name");
+    expect(text).not.toContain(s.leader.name);
+    const values = leaves(res.body);
+    for (const n of OTHER_NUMBERS) expect(values).not.toContain(n);
+
+    // Their own numbers are there.
+    expect(res.body.split).toEqual({ githubPct: 20, docsPct: 50, combinedPct: 33.5, weightGithubPct: 55, weightDocsPct: 45 });
+    expect(res.body.commitMix).toEqual(MIX);
+    expect(res.body.history.map((p: { day: string; sharePct: number }) => [p.day, p.sharePct])).toEqual([["2026-11-01", 40], ["2026-11-09", 33.5]]);
+    expect(res.body.equalSharePct).toBe(50);
+    expect(res.body.rulesOutdated).toBe(false);
+  });
+
+  it("a non-member, an admin, another instructor, the owning instructor and a member of another group get 403", async () => {
+    const s = await setupMember();
+    const { user: admin } = await createUser({ systemRole: "ADMIN" });
+    const { user: otherInstructor } = await createUser({ systemRole: "INSTRUCTOR" });
+    const { user: outsider } = await createUser({ systemRole: "STUDENT" });
+    const other = await createProject({ assignmentId: (await createAssignment(s.cls.id)).id });
+    const { user: otherMember } = await createUser({ systemRole: "STUDENT" });
+    await createMembership(otherMember.id, other.id, "MEMBER");
+    for (const user of [admin, otherInstructor, s.instructor, outsider, otherMember]) {
+      const res = await getMe(s, user);
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(res.body)).not.toMatch(/gini|0\.3137|Zelda/i);
+    }
+  });
+
+  it("a member with no analysis yet, or who joined after it, gets empty series and no split", async () => {
+    const s = await setupMember();
+    const { user: late } = await createUser({ systemRole: "STUDENT" });
+    await createMembership(late.id, s.project.id, "MEMBER");
+    const lateRes = await getMe(s, late);
+    expect(lateRes.status).toBe(200);
+    expect(lateRes.body.history).toEqual([]);
+    expect(lateRes.body.split).toBeNull();
+    expect(lateRes.body.commitMix).toBeNull();
+
+    await prisma.report.deleteMany({ where: { projectId: s.project.id } });
+    const none = await getMe(s, s.member);
+    expect(none.status).toBe(200);
+    expect(none.body.analyzedAt).toBeNull();
+    expect(none.body.history).toEqual([]);
+  });
+
+  it("the leader/instructor route keeps its own answer (a plain member is still 403 there)", async () => {
+    const s = await setupMember();
+    expect((await get(s, s.member)).status).toBe(403);
+    const res = await get(s, s.leader);
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(["activity", "analyzedAt", "equalSharePct", "history", "members", "rulesOutdated", "sourceType", "weekHistory"]);
+  });
+});
