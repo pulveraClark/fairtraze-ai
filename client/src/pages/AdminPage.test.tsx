@@ -18,16 +18,19 @@ const former = { id: 3, name: "Former member", email: "deleted-3@deleted.invalid
 const usersQueryCalls: Array<{ includeFormer: boolean }> = [];
 let emptyResult = false;
 let lastParams: Record<string, unknown> = {};
+let totalOverride: number | null = null;
+let overviewData: { users: Record<string, number> } | null = null;
 
 vi.mock("../hooks/useAdminQueries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../hooks/useAdminQueries")>()),
   useAdminUsersQuery: (_token: string | null, params: { includeFormer: boolean }) => {
     lastParams = params;
     usersQueryCalls.push({ includeFormer: params.includeFormer });
+    const size = (params as unknown as { pageSize: number }).pageSize;
     const shown = emptyResult ? [] : params.includeFormer ? [...users, former] : users;
-    return { data: { users: shown, total: shown.length, formerCount: 1, totalPages: 1, pageSize: 10 }, isLoading: false, isError: false, refetch: vi.fn() };
+    return { data: { users: shown, total: totalOverride ?? shown.length, formerCount: 1, totalPages: totalOverride ? Math.ceil(totalOverride / size) : 1, pageSize: size }, isLoading: false, isError: false, refetch: vi.fn() };
   },
-  useAdminOverviewQuery: () => ({ data: null, isLoading: false, isError: false }),
+  useAdminOverviewQuery: () => ({ data: overviewData, isLoading: false, isError: false }),
   useAdminDepartmentsQuery: () => ({ data: [], isLoading: false, isError: false }),
   useAdminUserDetailsQuery: (_t: unknown, id: number | null) => ({ data: id === null ? undefined : { classCount: 3, groupCount: 2 }, isLoading: false, isError: false }),
 }));
@@ -35,7 +38,13 @@ vi.mock("../components/InstructorApprovals", () => ({ InstructorApprovals: () =>
 vi.mock("../components/DeletionRequests", () => ({ DeletionRequests: () => null }));
 
 // The list keeps its filters in the URL, so each test starts from a clean one.
-beforeEach(() => window.history.replaceState({}, "", "/"));
+beforeEach(() => { window.history.replaceState({}, "", "/"); window.localStorage.clear(); totalOverride = null; overviewData = null; });
+
+/** Opens the "..." menu of a row and clicks one item. */
+async function menuAction(user: ReturnType<typeof userEvent.setup>, item: string, who = "Pat Lee") {
+  await user.click(screen.getByRole("button", { name: `More actions for ${who}` }));
+  await user.click(screen.getByRole("menuitem", { name: item }));
+}
 
 function renderPage() {
   return render(
@@ -137,7 +146,7 @@ describe("AdminPage role and status changes ask in a dialog", () => {
     const confirmSpy = vi.spyOn(window, "confirm");
     renderPage();
     const user = userEvent.setup();
-    await user.click(screen.getAllByTitle("Deactivate account").at(-1)!);
+    await menuAction(user, "Deactivate");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     await waitFor(() => expect(fetchFn).toHaveBeenCalledWith("/api/admin/users/2/status", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ active: false }) })));
     expect(await screen.findByText("Pat Lee deactivated.")).toBeInTheDocument();
@@ -154,7 +163,7 @@ describe("AdminPage role and status changes ask in a dialog", () => {
       vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ...users[1], active: false }) })));
       renderPage();
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      await user.click(screen.getAllByTitle("Deactivate account").at(-1)!);
+      await menuAction(user, "Deactivate");
       await screen.findByRole("button", { name: "Undo" });
       await act(async () => { vi.advanceTimersByTime(9_000); });
       expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
@@ -180,7 +189,7 @@ describe("AdminPage role and status changes ask in a dialog", () => {
     renderPage();
     const row = screen.getByRole("button", { name: "Admin Self" }).closest("tr")!;
     expect(within(row).queryByTitle("Change role")).not.toBeInTheDocument();
-    expect(within(row).queryByRole("button", { name: "Deactivate" })).not.toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument();
   });
 });
@@ -260,7 +269,7 @@ describe("AdminPage details panel", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ...users[1], active: false }) })));
     renderPage();
     const user = userEvent.setup();
-    await user.click(screen.getAllByTitle("Deactivate account").at(-1)!);
+    await menuAction(user, "Deactivate");
     expect(screen.queryByRole("dialog", { name: /account details/ })).not.toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -278,7 +287,7 @@ describe("AdminPage bulk deactivate", () => {
     expect(screen.getByRole("checkbox", { name: "Select Former member" })).toBeDisabled();
 
     // "Select all" picks only the selectable row.
-    await user.click(screen.getByRole("checkbox", { name: "Select all active users on this page" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select all on this page" }));
     expect(screen.getByText("1 selected")).toBeInTheDocument();
   });
 
@@ -395,9 +404,10 @@ describe("AdminPage busy states and calm errors", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise((r) => { release = () => r({ ok: true, json: async () => ({ ...users[1], active: false }) }); })));
     renderPage();
     const user = userEvent.setup();
-    await user.click(screen.getAllByTitle("Deactivate account").at(-1)!);
+    await menuAction(user, "Deactivate");
     const row = screen.getByText("Pat Lee").closest("tr")!;
-    expect(within(row).getByRole("button", { name: /Deactivating/ })).toBeDisabled();
+    expect(within(row).getByText("Deactivating…")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "More actions for Pat Lee" })).toBeDisabled();
     await act(async () => { release(); });
     expect(await screen.findByText("Pat Lee deactivated.")).toBeInTheDocument();
   });
@@ -406,11 +416,155 @@ describe("AdminPage busy states and calm errors", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     renderPage();
     const user = userEvent.setup();
-    await user.click(screen.getAllByTitle("Deactivate account").at(-1)!);
+    await menuAction(user, "Deactivate");
     expect(await screen.findByRole("alert")).toHaveTextContent("couldn't reach the server");
     expect(screen.queryByText("Network error.")).not.toBeInTheDocument();
     // the row is usable again
     const row = screen.getByText("Pat Lee").closest("tr")!;
-    await waitFor(() => expect(within(row).getByRole("button", { name: "Deactivate" })).toBeEnabled());
+    await waitFor(() => expect(within(row).getByRole("button", { name: "More actions for Pat Lee" })).toBeEnabled());
+    await user.click(within(row).getByRole("button", { name: "More actions for Pat Lee" }));
+    expect(screen.getByRole("menuitem", { name: "Deactivate" })).toBeInTheDocument();
+  });
+});
+
+describe("AdminPage compact list: menu, pagination, overview, phone", () => {
+  afterEach(() => { vi.unstubAllGlobals(); window.localStorage.clear(); });
+
+  it("menu order is Deactivate, then a separator, then Delete user last; Esc closes it and returns focus", async () => {
+    renderPage();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "More actions for Pat Lee" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Deactivate", "Delete user…"]);
+    expect(within(menu).getByRole("separator")).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Deactivate" })).toHaveFocus(); // focus moves in on open
+    await user.keyboard("{ArrowDown}");
+    expect(within(menu).getByRole("menuitem", { name: "Delete user…" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("an inactive user is offered Activate in the menu", async () => {
+    const original = users[1]!.active;
+    users[1]!.active = false;
+    try {
+      renderPage();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "More actions for Pat Lee" }));
+      expect(screen.getByRole("menuitem", { name: "Activate" })).toBeInTheDocument();
+    } finally { users[1]!.active = original; }
+  });
+
+  it("Deactivate from the menu still applies at once (Undo, no dialog)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ...users[1], active: false }) })));
+    renderPage();
+    const user = userEvent.setup();
+    await menuAction(user, "Deactivate");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
+  });
+
+  it("starts at 5 rows per page, asks the server for 5, and shows 'x-y of n users'", () => {
+    totalOverride = 17;
+    renderPage();
+    expect(lastParams).toMatchObject({ pageSize: 5, page: 1 });
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveValue("5");
+    expect(screen.getByText("1-5 of 17 users")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Prev" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  });
+
+  it("changing the page size goes back to page 1 and is remembered for this admin", async () => {
+    totalOverride = 40;
+    window.history.replaceState({}, "", "/admin?page=3");
+    renderPage();
+    const user = userEvent.setup();
+    expect(lastParams).toMatchObject({ page: 3 });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Rows per page" }), "25");
+    expect(lastParams).toMatchObject({ pageSize: 25, page: 1 });
+    expect(window.localStorage.getItem("ft_admin_users_page_size:1")).toBe("25");
+  });
+
+  it("uses the remembered page size on the next visit", () => {
+    window.localStorage.setItem("ft_admin_users_page_size:1", "10");
+    renderPage();
+    expect(lastParams).toMatchObject({ pageSize: 10 });
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveValue("10");
+  });
+
+  it("a filter or search change goes back to page 1", async () => {
+    totalOverride = 40;
+    window.history.replaceState({}, "", "/admin?page=3");
+    renderPage();
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Filter by role" }), "STUDENT");
+    expect(lastParams).toMatchObject({ roleFilter: "STUDENT", page: 1 });
+  });
+
+  it("works when localStorage is unavailable", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    renderPage();
+    const user = userEvent.setup();
+    expect(lastParams).toMatchObject({ pageSize: 5 });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Rows per page" }), "10");
+    expect(lastParams).toMatchObject({ pageSize: 10 });
+    vi.restoreAllMocks();
+  });
+
+  it("shows the overview counts above the user list, unchanged", () => {
+    overviewData = { users: { total: 9, admins: 1, instructors: 3, students: 5, active: 8, inactive: 1 } };
+    renderPage();
+    for (const [label, n] of [["Admins", "1"], ["Instructors", "3"], ["Students", "5"], ["Active", "8"], ["Inactive", "1"]] as const) {
+      expect(screen.getByText(label, { selector: "dt" }).nextElementSibling).toHaveTextContent(n);
+    }
+    const overview = screen.getByRole("heading", { name: "Accounts overview" });
+    const list = screen.getByRole("heading", { name: "User Management" });
+    expect(overview.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  describe("phone", () => {
+    function stubPhone() {
+      vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), media: q, addEventListener() {}, removeEventListener() {} }));
+    }
+
+    it("tapping the row expands the hidden columns (aria-expanded) and opens no side panel", async () => {
+      stubPhone();
+      renderPage();
+      const user = userEvent.setup();
+      const name = screen.getByRole("button", { name: "Pat Lee" });
+      expect(name).toHaveAttribute("aria-expanded", "false");
+      await user.click(name);
+      expect(name).toHaveAttribute("aria-expanded", "true");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByText("Joined", { selector: "dt" })).toBeInTheDocument();
+      expect(screen.getByText("Aug 2, 2026")).toBeInTheDocument(); // full date as text on touch
+      await user.click(name);
+      expect(name).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("the checkbox and the ... button do not expand the row", async () => {
+      stubPhone();
+      renderPage();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("checkbox", { name: "Select Pat Lee" }));
+      await user.click(screen.getByRole("button", { name: "More actions for Pat Lee" }));
+      expect(screen.getByRole("button", { name: "Pat Lee" })).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("'Open account details' is the one way to the side panel on a phone", async () => {
+      stubPhone();
+      renderPage();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Pat Lee" }));
+      await user.click(screen.getByRole("button", { name: "Open account details" }));
+      expect(screen.getByRole("dialog", { name: "Pat Lee - account details" })).toBeInTheDocument();
+    });
   });
 });

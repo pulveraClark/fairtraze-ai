@@ -35,7 +35,9 @@ interface DepartmentItem {
 
 export interface AdminUsersParams {
   page:          number;
-  search:        string;
+  /** Rows per page (the server accepts 1-100). */
+  pageSize:      number;
+  search:       string;
   roleFilter:    string;
   status:        string;
   lastActive:    string;
@@ -45,10 +47,10 @@ export interface AdminUsersParams {
 }
 
 export const adminUsersKey = (p: AdminUsersParams) =>
-  ["admin-users", p.page, p.search, p.roleFilter, p.status, p.lastActive, p.sort, p.dir, p.includeFormer] as const;
+  ["admin-users", p.page, p.pageSize, p.search, p.roleFilter, p.status, p.lastActive, p.sort, p.dir, p.includeFormer] as const;
 
 /** Query string for the users list and the CSV export (everything except paging). */
-export function adminUsersFilterQuery(p: Omit<AdminUsersParams, "page">): URLSearchParams {
+export function adminUsersFilterQuery(p: Omit<AdminUsersParams, "page" | "pageSize">): URLSearchParams {
   const qs = new URLSearchParams();
   if (p.search)     qs.set("search", p.search);
   if (p.roleFilter) qs.set("role", p.roleFilter);
@@ -67,7 +69,7 @@ export function useAdminUsersQuery(token: string | null, params: AdminUsersParam
     queryFn: async () => {
       const qs = adminUsersFilterQuery(params);
       qs.set("page", String(params.page));
-      qs.set("pageSize", "10");
+      qs.set("pageSize", String(params.pageSize));
       const res  = await fetch(`/api/admin/users?${qs}`, { headers: { Authorization: `Bearer ${token}` } });
       const json = (await res.json()) as Partial<UsersPage> & { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Could not load users.");
@@ -76,7 +78,7 @@ export function useAdminUsersQuery(token: string | null, params: AdminUsersParam
         total:      json.total ?? 0,
         formerCount: json.formerCount ?? 0,
         totalPages: json.totalPages ?? 1,
-        pageSize:   json.pageSize ?? 10,
+        pageSize:   json.pageSize ?? params.pageSize,
       } satisfies UsersPage;
     },
     enabled: !!token,
