@@ -1,0 +1,68 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../lib/prisma.js";
+import { requireRole } from "../middleware/auth.js";
+import { LATEST_REPORT_ORDER } from "../lib/latestReport.js";
+import { currentPeopleFrom } from "../lib/currentNames.js";
+import { buildChartData } from "../lib/chartData.js";
+
+export const chartDataRouter = Router();
+
+// Newest stored analyses read per request. Each is one run; the series keeps the last run of each day/week.
+const MAX_RUNS_READ = 200;
+
+// GET /api/groups/:id/chart-data
+// Data behind the "View charts" panel. Display only, built from STORED analyses (nothing recomputed).
+// Who may read it: the group's LEADER and the instructor who OWNS the class. A plain member, another
+// instructor, a leader of another group and an admin all get the same 403 (admins manage accounts, never
+// class content). The answer is the ChartDataDto whitelist (shared/src/chartData.ts): names and percentages
+// only, built field by field, never a copy of the stored report, so Gini, bands, team index, team-health
+// label, flags and AI text cannot appear.
+chartDataRouter.get(
+  "/api/groups/:id/chart-data",
+  ...requireRole("STUDENT", "INSTRUCTOR"),
+  async (req, res) => {
+    const idResult = z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!idResult.success) {
+      res.status(400).json({ error: "Invalid group id" });
+      return;
+    }
+    const projectId = idResult.data;
+    const userId = req.user!.sub;
+
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        assignment: { select: { sourceType: true, classSection: { select: { instructorId: true } } } },
+        groupMemberships: {
+          select: { userId: true, role: true, user: { select: { name: true, githubUsername: true, deletedAt: true } } },
+        },
+      },
+    });
+    if (!project) {
+      res.status(404).json({ error: "Group not found." });
+      return;
+    }
+
+    const isLeader = project.groupMemberships.some((m) => m.userId === userId && m.role === "LEADER");
+    const isOwner = req.user!.role === "INSTRUCTOR" && project.assignment?.classSection.instructorId === userId;
+    if (!isLeader && !isOwner) {
+      res.status(403).json({ error: "Only the group leader or your instructor can open the charts." });
+      return;
+    }
+    if (!project.assignment) {
+      res.status(404).json({ error: "This group has no assignment." });
+      return;
+    }
+
+    const runs = await prisma.report.findMany({
+      where: { projectId },
+      orderBy: [...LATEST_REPORT_ORDER],
+      take: MAX_RUNS_READ,
+      select: { generatedAt: true, content: true },
+    });
+
+    res.json(buildChartData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships)));
+  },
+);
