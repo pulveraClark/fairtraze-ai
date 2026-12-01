@@ -3,6 +3,7 @@ import { ChartCard } from "./ChartCard";
 import { Donut } from "./Donut";
 import { OUTDATED_CHART_NOTE } from "./ChartMeta";
 import { ActivityCalendarCard } from "./ActivityCalendarCard";
+import { ShareOverTimeCard } from "./ShareOverTimeCard";
 import { useGroupTasksQuery } from "../../hooks/useGroupQueries";
 import { useChartDataQuery } from "../../hooks/useChartData";
 import { countTasksByStatus, TASK_STATUS_COLOR } from "../../lib/chartData";
@@ -40,6 +41,15 @@ export default function LeaderChartsPanel({ open, onClose, restoreFocusTo, proje
           title: "Your team",
           children: (
             <>
+            {chart.data ? (
+              <ShareOverTimeCard
+                data={chart.data}
+                title="Team share over time"
+                help="How each member's share of the team's recorded work changed from one analysis to the next. It shows recorded activity, not quality or effort, and it is not a grade."
+              />
+            ) : (
+              <ChartCard title="Team share over time" help="Each member's share across analyses. Recorded activity, not quality." empty={chart.isError ? "Could not load the charts. Close and try again." : "Loading…"}><span /></ChartCard>
+            )}
             {chart.data ? (
               <ActivityCalendarCard
                 data={chart.data}
