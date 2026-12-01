@@ -3,8 +3,8 @@ import type { TeamHealth } from "@shared/types";
 import type { DataConfidence } from "@shared/dataConfidence";
 import { showsEarlyDataTag } from "@shared/dataConfidence";
 import { CARD, FOCUS_LIGHT } from "../ui/styles";
-import { StatusPill } from "../ui/StatusPill";
-import { NoActivityPill } from "../NoActivityPill";
+import { TeamHealthBadge } from "../TeamHealthBadge";
+import type { ShareInput } from "../../lib/teamHealthReason";
 import { EarlyDataTag, EARLY_DATA_SENTENCE } from "../EarlyDataTag";
 import { helpLink } from "../../lib/helpText";
 import { giniBands } from "../../lib/giniBands";
@@ -19,6 +19,9 @@ interface Props {
   flaggedCount: number;
   /** Average Gini of the other groups in this assignment, or null. */
   averageGini: number | null;
+  /** Each member's overall share (0-1) for the badge popover (largest, smallest). Optional: omitted means no share rows. */
+  shares?: readonly ShareInput[];
+  memberCount?: number;
 }
 
 export const flaggedText = (n: number) => `${n} member${n === 1 ? "" : "s"} flagged`;
@@ -27,7 +30,7 @@ export const flaggedText = (n: number) => `${n} member${n === 1 ? "" : "s"} flag
  * The one summary container of the instructor report: Team health, the early-data tag, the Gini value and how many
  * members are flagged. The tag and the Gini (i) are real buttons, each toggling its own popover. Display only.
  */
-export function TeamSummaryBar({ noActivity, teamHealth, gini, earlyMuted, confidence, flaggedCount, averageGini }: Props) {
+export function TeamSummaryBar({ noActivity, teamHealth, gini, earlyMuted, confidence, flaggedCount, averageGini, shares = [], memberCount = shares.length }: Props) {
   const [open, setOpen] = useState<"gini" | "early" | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLButtonElement>(null);
@@ -57,7 +60,7 @@ export function TeamSummaryBar({ noActivity, teamHealth, gini, earlyMuted, confi
     <section aria-label="Summary" className={`${CARD} px-4 py-3`}>
       <div ref={rootRef} className="relative flex flex-wrap items-center gap-x-3 gap-y-2 text-sm leading-normal text-slate-900">
         <span className="font-semibold">Team health</span>
-        {noActivity ? <NoActivityPill /> : <StatusPill kind="health" value={teamHealth} muted={earlyMuted} />}
+        <TeamHealthBadge teamHealth={teamHealth} gini={gini} noActivity={noActivity} muted={earlyMuted} shares={shares} memberCount={memberCount} />
         {early && (
           // From 640px up the popover hangs under the tag itself; below that it spans from the row's left edge.
           <span className="sm:relative">

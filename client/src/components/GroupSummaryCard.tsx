@@ -1,11 +1,10 @@
 import { shortMemberNames } from "../lib/names";
 import { BusyLabel } from "./ui/BusyLabel";
 import { presentedHealth, visibleFlags } from "../lib/groupActivity";
-import { NoActivityPill } from "./NoActivityPill";
+import { TeamHealthBadge } from "./TeamHealthBadge";
 import type { ProjectSummaryItem } from "@shared/types";
 import { ContributionMiniBar } from "./ContributionMiniBar";
 import { FlagTag } from "./FlagTag";
-import { StatusPill } from "./ui/StatusPill";
 import { useRouter } from "../router";
 import type { GroupTaskSummary } from "@shared/taskTypes";
 import { TaskCountLine } from "./TaskCountLine";
@@ -136,13 +135,18 @@ export function GroupSummaryCard({ item, onAnalyze, analyzing, onManage, onTasks
             <p className="text-xs text-slate-600 mt-0.5">{item.memberCount} members</p>
           </div>
         </div>
-        {health === "no-activity" ? (
-          <NoActivityPill className="shrink-0" />
-        ) : (
-          item.teamHealth && (
-            <StatusPill kind="health" value={item.teamHealth} className="shrink-0" />
-          )
-        )}
+        {health === "no-activity" || item.teamHealth ? (
+          // Instructor-only badge button: hover, focus or tap explains the rating. It stops its own click and key events,
+          // so the card around it does not open.
+          <TeamHealthBadge
+            teamHealth={item.teamHealth}
+            gini={item.gini}
+            noActivity={health === "no-activity"}
+            shares={item.memberShares.map((m) => ({ name: m.studentName, share: m.contributionShare }))}
+            memberCount={item.memberCount}
+            className="shrink-0"
+          />
+        ) : null}
       </div>
 
       {noRepo && <div><RepoPill /></div>}

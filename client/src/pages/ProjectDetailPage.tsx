@@ -687,6 +687,8 @@ export function ProjectDetailPage({ projectId }: Props) {
               confidence={confidence}
               flaggedCount={flagged.length}
               averageGini={benchmark.averageGini}
+              shares={stored.report.members.map((m) => ({ name: m.studentName, share: m.contributionShare }))}
+              memberCount={stored.report.memberCount}
             />
 
             {/* Member contributions: also holds the one AI generate button (not shown to admins) */}

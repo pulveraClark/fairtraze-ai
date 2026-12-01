@@ -151,3 +151,22 @@ describe("GroupSummaryCard repository state", () => {
     expect(screen.getByText("Repository changed. Re-analyze to update.")).toBeInTheDocument();
   });
 });
+
+describe("GroupSummaryCard team health badge", () => {
+  const badgeName = /Team health: High risk/;
+  it("the badge is a button; tap, Enter and Space open the explanation and do not open the group", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/");
+    renderCard(["Ana", "Ben"], { teamHealth: "High Risk", gini: 0.45, memberShares: [{ studentName: "Ana", contributionShare: 0.8, flags: [] }, { studentName: "Ben", contributionShare: 0.2, flags: [] }] });
+    const badge = screen.getByRole("button", { name: badgeName });
+    await user.click(badge);
+    expect(await screen.findByText("High risk: contributions are very uneven.")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+    badge.focus();
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    expect(window.location.pathname).toBe("/");
+    expect(badge.textContent).toBe("High risk");
+  });
+});
