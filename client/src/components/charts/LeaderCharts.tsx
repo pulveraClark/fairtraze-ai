@@ -7,7 +7,8 @@ import { ActivityCalendarCard } from "./ActivityCalendarCard";
 import { ShareOverTimeCard } from "./ShareOverTimeCard";
 import { useGroupTasksQuery } from "../../hooks/useGroupQueries";
 import { useChartDataQuery } from "../../hooks/useChartData";
-import { countTasksByStatus, TASK_STATUS_COLOR } from "../../lib/chartData";
+import { countTasksByStatus } from "../../lib/chartData";
+import { TASK_STATUS } from "../../lib/chartColors";
 
 // The group leader's charts. Team view only: names and percentages the leader can already see, never Gini,
 // bands, a team index, a team-health label or AI hints. Loaded only when the panel opens.
@@ -26,7 +27,7 @@ export default function LeaderChartsPanel({ open, onClose, restoreFocusTo, proje
   const chart = useChartDataQuery(projectId, open);
   const counts = countTasksByStatus(tasks.data ?? []);
   const total = counts.reduce((s, c) => s + c.count, 0);
-  const slices = counts.map((c) => ({ label: c.label, value: c.count, color: TASK_STATUS_COLOR[c.status] }));
+  const slices = counts.map((c) => ({ label: c.label, value: c.count, color: TASK_STATUS[c.status].fill }));
   const empty = tasks.isError ? "Could not load the tasks. Close and try again." : !tasks.isLoading && total === 0 ? "No tasks yet." : null;
   const failed = chart.isError ? "Could not load the charts. Close and try again." : null;
   const pending = (title: string, help: string): ReactNode => <ChartCard title={title} help={help} loading={!chart.isError} empty={failed}><span /></ChartCard>;

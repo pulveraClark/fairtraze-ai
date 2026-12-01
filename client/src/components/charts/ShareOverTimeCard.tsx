@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import type { ChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
-import { CHART_COLORS, Donut } from "./Donut";
+import { Donut } from "./Donut";
+import { CHART_SURFACE, EQUAL_LINE, memberToneMap, edgeFor } from "../../lib/chartColors";
 import { stackBands } from "../../lib/chartData";
 import { FOCUS_LIGHT } from "../ui/styles";
 
@@ -32,6 +33,9 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   const points = unit === "week" ? data.weekHistory : data.history;
   const bands = useMemo(() => stackBands(data, points), [data, points]);
   const n = data.members.length;
+  // Colour follows the member (by user id), never the order the chart lists them in.
+  const tones = useMemo(() => memberToneMap(data.members.map((m) => m.userId)), [data.members]);
+  const colorOf = (userId: number) => tones.get(userId)!.fill;
   const x = (i: number) => (points.length === 1 ? 0 : (i / (points.length - 1)) * W);
   const y = (v: number) => H - (Math.min(100, Math.max(0, v)) / 100) * H;
 
@@ -39,7 +43,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   const noTrend = new Set(data.history.map((p) => p.day)).size < MIN_POINTS;
   const latestPoint = data.history.length ? data.history[data.history.length - 1] : null;
   const slices = latestPoint
-    ? data.members.map((m, k) => ({ label: m.name, value: latestPoint.shares[String(m.userId)] ?? 0, color: CHART_COLORS[k % CHART_COLORS.length] }))
+    ? data.members.map((m) => ({ label: m.name, value: latestPoint.shares[String(m.userId)] ?? 0, color: colorOf(m.userId) }))
     : [];
 
   const empty = n === 0 ? "Not enough history yet. Check again after the next analysis."
@@ -91,16 +95,16 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
         ))}
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg bg-slate-50" role="img"
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${bands.map((b) => `${b.name} ${b.latest === null ? "no share" : `${b.latest.toFixed(1)} percent`}`).join(", ")} at the latest analysis`}>
         <g className="ft-area-reveal">
-        {bands.map((b, k) => {
+        {bands.map((b) => {
           const top = b.points.map((p, i) => `${x(i)},${y(p.upper)}`);
           const bottom = [...b.points].map((p, i) => `${x(i)},${y(p.lower)}`).reverse();
-          return <polygon key={b.userId} points={[...top, ...bottom].join(" ")} fill={CHART_COLORS[k % CHART_COLORS.length]} fillOpacity="0.85" stroke="#ffffff" strokeWidth="1" vectorEffect="non-scaling-stroke" />;
+          return <polygon key={b.userId} points={[...top, ...bottom].join(" ")} fill={colorOf(b.userId)} stroke="#ffffff" strokeWidth="1" vectorEffect="non-scaling-stroke" />;
         })}
         {n > 1 && Array.from({ length: n - 1 }, (_, i) => (
-          <line key={i} x1="0" x2={W} y1={y(((i + 1) / n) * 100)} y2={y(((i + 1) / n) * 100)} stroke="#0f172a" strokeWidth="1.5" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+          <line key={i} x1="0" x2={W} y1={y(((i + 1) / n) * 100)} y2={y(((i + 1) / n) * 100)} stroke={EQUAL_LINE} strokeWidth="1.5" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
         ))}
         </g>
       </svg>
@@ -111,9 +115,9 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
       <p className="mt-1 text-xs text-slate-700">Bands add up to 100%. Dashed lines mark an equal split ({data.equalSharePct}% each).</p>
 
       <ul className="mt-3 space-y-1.5 text-sm text-slate-800">
-        {bands.map((b, k) => (
+        {bands.map((b) => (
           <li key={b.userId} className="flex min-h-6 items-center gap-2">
-            <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-sm" style={{ background: CHART_COLORS[k % CHART_COLORS.length] }} />
+            <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-sm" style={{ background: colorOf(b.userId), border: `1px solid ${edgeFor(colorOf(b.userId))}` }} />
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{b.name}</span>
             <span className="shrink-0 font-medium tabular-nums">{b.latest === null ? "—" : `${b.latest.toFixed(1)}%`}</span>
           </li>

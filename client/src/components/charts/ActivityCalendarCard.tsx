@@ -3,17 +3,11 @@ import type { ChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
 import { CALENDAR_MAX_WEEKS, calendarWeeks, dayTotals } from "../../lib/chartData";
 import { FOCUS_LIGHT } from "../ui/styles";
+import { CALENDAR_LEVELS } from "../../lib/chartColors";
 
 // Calendar heatmap of active days (Asia/Manila days). Each active day shows its count as a number, so the
 // shade is never the only signal. Recorded activity (commits and editing sessions), not quality.
 
-const LEVEL_STYLE: Record<number, string> = {
-  0: "bg-white text-slate-500 border-slate-200",
-  1: "bg-indigo-100 text-indigo-950 border-indigo-200",
-  2: "bg-indigo-300 text-indigo-950 border-indigo-400",
-  3: "bg-indigo-600 text-white border-indigo-700",
-  4: "bg-indigo-900 text-white border-indigo-950",
-};
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const shortDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -76,7 +70,8 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
                   title={`${shortDay(c.day)}: ${c.count}`}
                   aria-label={`${shortDay(c.day)}: ${c.count} ${c.count === 1 ? "record" : "records"}`}
                   role="img"
-                  className={`flex h-7 w-7 items-center justify-center rounded border text-xs tabular-nums ${LEVEL_STYLE[c.level]}`}
+                  className="flex h-7 w-7 items-center justify-center rounded border text-xs tabular-nums"
+                  style={{ background: CALENDAR_LEVELS[c.level].fill, borderColor: CALENDAR_LEVELS[c.level].edge, color: CALENDAR_LEVELS[c.level].text }}
                 >
                   {c.count > 0 ? c.count : ""}
                 </span>

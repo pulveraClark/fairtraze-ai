@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { MemberChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
 import { FOCUS_LIGHT } from "../ui/styles";
+import { CHART_SURFACE, EQUAL_LINE, MEMBER_TONES } from "../../lib/chartColors";
 import { SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
 
 // "My share over time": the member's OWN share, one point per analysis run (the last run of each day or week),
@@ -11,7 +12,8 @@ import { SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
 const W = 600;
 const H = 200;
 const MIN_POINTS = 2;
-const COLOR = "#4338ca";
+// The member's own line: the darker outline shade of the first member tone (3:1 or more against the card).
+const COLOR = MEMBER_TONES[0].edge;
 
 const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -70,10 +72,10 @@ export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; 
         ))}
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg bg-slate-50" role="img"
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${latest === null ? "no share" : `${latest.toFixed(1)} percent`} at the latest analysis; an equal split is ${data.equalSharePct} percent`}>
         <g className="ft-area-reveal">
-          <line x1="0" x2={W} y1={y(data.equalSharePct)} y2={y(data.equalSharePct)} stroke="#0f172a" strokeWidth="1.5" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+          <line x1="0" x2={W} y1={y(data.equalSharePct)} y2={y(data.equalSharePct)} stroke={EQUAL_LINE} strokeWidth="1.5" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
           <polyline points={points.map((p, i) => `${x(i)},${y(p.sharePct)}`).join(" ")} fill="none" stroke={COLOR} strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </g>
       </svg>

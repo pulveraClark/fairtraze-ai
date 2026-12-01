@@ -5,6 +5,7 @@ import type { AiBriefCheck } from "../../lib/aiReview";
 import type { RequirementMark } from "../../lib/requirementMarks";
 import { instructionsSummary, LOOK_GROUP_TITLE } from "../../lib/aiSummary";
 import { kindOf } from "../../lib/instructionsCheck";
+import { BRIEF } from "../../lib/chartColors";
 
 // Donut of the project instructions check: met, partly met, not found, needs your check. The same counts as
 // the report's "Needs a look" box (instructionsSummary), so the two always agree; an instructor-confirmed mark
@@ -13,7 +14,7 @@ import { kindOf } from "../../lib/instructionsCheck";
 type Check = AiBriefCheck;
 type Req = Check["requirements"][number];
 
-const COLORS = { met: "#0f766e", partly: "#b45309", notFound: "#475569", check: "#6b21a8" } as const;
+const COLORS = { met: BRIEF.met.fill, partly: BRIEF.partly.fill, notFound: BRIEF.notFound.fill, check: BRIEF.check.fill } as const;
 
 /** Slices from the same summary the report uses. Zero-count slices stay in the legend. */
 export function coverageSlices(check: Check, marks: RequirementMark[]) {

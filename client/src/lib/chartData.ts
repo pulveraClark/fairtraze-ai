@@ -1,6 +1,7 @@
 // Pure helpers that turn data the pages already have into chart rows. Display only; nothing here scores,
 // flags or stores anything.
 import type { ChartDataDto, MemberDayActivity } from "@shared/chartData";
+import { TASK_STATUS } from "./chartColors";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "@shared/taskTypes";
 
 export interface StatusCount { status: TaskStatus; label: string; count: number }
@@ -16,10 +17,10 @@ export function countTasksByStatus(tasks: ReadonlyArray<{ status: TaskStatus }>)
 
 /** Same colour per status in every task chart. Always shown with its text label. */
 export const TASK_STATUS_COLOR: Record<TaskStatus, string> = {
-  TODO: "#475569",
-  IN_PROGRESS: "#1d4ed8",
-  IN_REVIEW: "#b45309",
-  DONE: "#0f766e",
+  TODO: TASK_STATUS.TODO.fill,
+  IN_PROGRESS: TASK_STATUS.IN_PROGRESS.fill,
+  IN_REVIEW: TASK_STATUS.IN_REVIEW.fill,
+  DONE: TASK_STATUS.DONE.fill,
 };
 
 // ── Activity calendar (charts 5 and 8) ───────────────────────────────────────────────────────────────

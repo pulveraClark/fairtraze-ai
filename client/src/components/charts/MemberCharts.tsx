@@ -3,9 +3,8 @@ import { ChartCard } from "./ChartCard";
 import { OwnShareCard } from "./OwnShareCard";
 import { StackedBars, type BarSeries } from "./StackedBars";
 import { OUTDATED_CHART_NOTE } from "./ChartMeta";
-import { CHART_COLORS } from "./Donut";
 import { useMyChartDataQuery } from "../../hooks/useChartData";
-import { SOURCE_COLOR } from "../../lib/sourceColors";
+import { COMMIT_TYPE, SOURCE_PANEL } from "../../lib/chartColors";
 import { splitCombinedParts, splitPartsText } from "../../lib/evidenceChart";
 import { TIPS } from "../../lib/helpText";
 import type { MemberChartDataDto } from "@shared/chartData";
@@ -24,14 +23,14 @@ interface Props extends ChartNav {
 }
 
 const SPLIT_SERIES: BarSeries[] = [
-  { key: "github", label: "GitHub", color: SOURCE_COLOR.github },
-  { key: "docs", label: "Documents", color: SOURCE_COLOR.docs },
+  { key: "github", label: "GitHub", color: SOURCE_PANEL.github.fill, text: SOURCE_PANEL.github.text },
+  { key: "docs", label: "Documents", color: SOURCE_PANEL.docs.fill, text: SOURCE_PANEL.docs.text },
 ];
 const MIX_SERIES: BarSeries[] = [
-  { key: "structural", label: "Structural", color: CHART_COLORS[0] },
-  { key: "functional", label: "Functional", color: CHART_COLORS[1] },
-  { key: "cosmetic", label: "Cosmetic", color: CHART_COLORS[2] },
-  { key: "trivial", label: "Trivial", color: CHART_COLORS[7] },
+  { key: "structural", label: "Structural", color: COMMIT_TYPE.structural.fill, text: COMMIT_TYPE.structural.text },
+  { key: "functional", label: "Functional", color: COMMIT_TYPE.functional.fill, text: COMMIT_TYPE.functional.text },
+  { key: "cosmetic", label: "Cosmetic", color: COMMIT_TYPE.cosmetic.fill, text: COMMIT_TYPE.cosmetic.text },
+  { key: "trivial", label: "Trivial", color: COMMIT_TYPE.trivial.fill, text: COMMIT_TYPE.trivial.text },
 ];
 
 export const COMMIT_MIX_NOTE = "Covers the newest 100 sampled commits.";

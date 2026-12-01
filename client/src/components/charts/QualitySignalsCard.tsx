@@ -3,12 +3,13 @@ import type { QualityDataDto, QualityMemberSignals } from "@shared/chartData";
 import { KIND_LABELS, QUALITY_HELP } from "@shared/qualitySignals";
 import { ChartCard, ChartTable, type ChartTableData } from "./ChartCard";
 import { useChartCell } from "./ChartMeta";
+import { QUALITY, type Tone } from "../../lib/chartColors";
 import { instructionsSummary } from "../../lib/aiSummary";
 import type { AiBriefCheck } from "../../lib/aiReview";
 import type { RequirementMark } from "../../lib/requirementMarks";
 
 // Instructor-only "Quality signals". Signals describe the KIND of work; they are not scores and change no result.
-// Neutral slate shades only. Every bar writes its numbers; a table repeats them as the accessible fallback.
+// Colours come from lib/chartColors. Every bar writes its numbers; a table repeats them as the accessible fallback.
 
 interface Props {
   data?: QualityDataDto;
@@ -61,15 +62,15 @@ export function qualityTable(data: QualityDataDto, detailed: boolean): ChartTabl
   return { caption: "Quality signals per member", columns, rows };
 }
 
-const SUBSTANTIAL_TONE = "bg-slate-600 text-white";
-const SMALL_TONE = "bg-slate-300 text-slate-900";
+const SUBSTANTIAL_TONE = QUALITY.substantial;
+const SMALL_TONE = QUALITY.small;
 
 /** One horizontal bar made of labelled parts. Every part writes its own number, so colour is never the only cue. */
-function SplitBar({ label, parts }: { label: string; parts: Array<{ text: string; pct: number; tone: string }> }) {
+function SplitBar({ label, parts }: { label: string; parts: Array<{ text: string; pct: number; tone: Tone }> }) {
   return (
-    <div role="img" aria-label={label} className="flex h-6 w-full overflow-hidden rounded bg-slate-100">
+    <div role="img" aria-label={label} className="flex h-6 w-full overflow-hidden rounded" style={{ background: QUALITY.track.fill, border: `1px solid ${QUALITY.track.edge}` }}>
       {parts.filter((p) => p.pct > 0).map((p) => (
-        <div key={p.text} className={`ft-chart-fade flex min-w-0 items-center justify-center text-xs font-medium tabular-nums ${p.tone}`} style={{ width: `${p.pct}%` }}>
+        <div key={p.text} className="ft-chart-fade flex min-w-0 items-center justify-center text-xs font-medium tabular-nums" style={{ width: `${p.pct}%`, background: p.tone.fill, color: p.tone.text, boxShadow: `inset 0 0 0 1px ${p.tone.edge}` }}>
           <span className="truncate px-1">{p.text}</span>
         </div>
       ))}
@@ -81,8 +82,8 @@ function SplitBar({ label, parts }: { label: string; parts: Array<{ text: string
 function ProgressBar({ label, done, total }: { label: string; done: number; total: number }) {
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return (
-    <div role="img" aria-label={label} className="flex h-3 w-full overflow-hidden rounded bg-slate-100">
-      <div className="ft-bar-grow bg-slate-600" style={{ width: `${pct}%` }} />
+    <div role="img" aria-label={label} className="flex h-3 w-full overflow-hidden rounded" style={{ background: QUALITY.track.fill, border: `1px solid ${QUALITY.track.edge}` }}>
+      <div className="ft-bar-grow" style={{ width: `${pct}%`, background: QUALITY.progress.fill }} />
     </div>
   );
 }
@@ -100,8 +101,8 @@ function mixSplit(m: QualityMemberSignals) {
 function Legend() {
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-800">
-      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm bg-slate-600" />Substantial changes</span>
-      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm bg-slate-300" />Small edits</span>
+      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm" style={{ background: QUALITY.substantial.fill, border: `1px solid ${QUALITY.substantial.edge}` }} />Substantial changes</span>
+      <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm" style={{ background: QUALITY.small.fill, border: `1px solid ${QUALITY.small.edge}` }} />Small edits</span>
     </p>
   );
 }

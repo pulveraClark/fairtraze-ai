@@ -12,8 +12,8 @@ import type { AiBriefCheck } from "../../lib/aiReview";
 import { useChartDataQuery, useQualityDataQuery } from "../../hooks/useChartData";
 import { QualitySignalsCard } from "./QualitySignalsCard";
 import { useTaskBoardQuery } from "../../hooks/useGroupQueries";
-import { commitMixRows, COMMIT_CLASSES, countTasksByMember, TASK_STATUS_COLOR } from "../../lib/chartData";
-import { CHART_COLORS } from "./Donut";
+import { commitMixRows, COMMIT_CLASSES, countTasksByMember } from "../../lib/chartData";
+import { COMMIT_TYPE, TASK_STATUS } from "../../lib/chartColors";
 import type { AnyScoredMember } from "@shared/types";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@shared/taskTypes";
 
@@ -42,10 +42,10 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
   const marks = useRequirementMarks(projectId, token, "instructor");
   const board = useTaskBoardQuery(projectId);
   const taskRows = board.data ? countTasksByMember(board.data.tasks, board.data.members) : [];
-  const taskSeries = TASK_STATUSES.map((st) => ({ key: st, label: TASK_STATUS_LABELS[st], color: TASK_STATUS_COLOR[st] }));
+  const taskSeries = TASK_STATUSES.map((st) => ({ key: st, label: TASK_STATUS_LABELS[st], color: TASK_STATUS[st].fill, text: TASK_STATUS[st].text }));
   const taskEmpty = board.isError ? "Could not load the tasks. Close and try again." : (board.data?.tasks.length ?? 0) === 0 && !board.isLoading ? "No tasks yet." : null;
   const mixRows = commitMixRows(members as never);
-  const mixSeries = COMMIT_CLASSES.map((k, i) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: [CHART_COLORS[0], CHART_COLORS[1], CHART_COLORS[2], CHART_COLORS[7]][i] }));
+  const mixSeries = COMMIT_CLASSES.map((k) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: COMMIT_TYPE[k].fill, text: COMMIT_TYPE[k].text }));
   const mixCard: ChartCardDef[] = sourceType === "EDITOR" ? [] : [{
     id: "commit-mix",
     title: "Commit type mix",

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChartPanel, type ChartCardDef, type ChartNav } from "./ChartPanel";
 import { ChartCard } from "./ChartCard";
-import { Donut, CHART_COLORS } from "./Donut";
+import { Donut } from "./Donut";
+import { ACCOUNT_STATUS, MEMBER_TONES, ROLE_TONE } from "../../lib/chartColors";
 import { StackedBars } from "./StackedBars";
 
 // Admin charts: counts only. No names, no class, group, report or document content (the server answers
@@ -17,10 +18,10 @@ export interface AdminChartsData {
 }
 
 const STATUS_SERIES = [
-  { key: "active", label: "Active", color: CHART_COLORS[1] },
-  { key: "pending", label: "Pending approval", color: CHART_COLORS[2] },
-  { key: "rejected", label: "Rejected", color: CHART_COLORS[3] },
-  { key: "deactivated", label: "Deactivated", color: CHART_COLORS[7] },
+  { key: "active", label: "Active", color: ACCOUNT_STATUS.active.fill, text: ACCOUNT_STATUS.active.text },
+  { key: "pending", label: "Pending approval", color: ACCOUNT_STATUS.pending.fill, text: ACCOUNT_STATUS.pending.text },
+  { key: "rejected", label: "Rejected", color: ACCOUNT_STATUS.rejected.fill, text: ACCOUNT_STATUS.rejected.text },
+  { key: "deactivated", label: "Deactivated", color: ACCOUNT_STATUS.deactivated.fill, text: ACCOUNT_STATUS.deactivated.text },
 ];
 
 export function departmentLabel(d: { name: string; code: string }): string {
@@ -53,9 +54,9 @@ export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token,
   const roleTotal = users ? users.admins + users.instructors + users.students : 0;
   const roleSlices = users
     ? [
-        { label: "Students", value: users.students, color: CHART_COLORS[0] },
-        { label: "Instructors", value: users.instructors, color: CHART_COLORS[1] },
-        { label: "Admins", value: users.admins, color: CHART_COLORS[2] },
+        { label: "Students", value: users.students, color: ROLE_TONE.students.fill },
+        { label: "Instructors", value: users.instructors, color: ROLE_TONE.instructors.fill },
+        { label: "Admins", value: users.admins, color: ROLE_TONE.admins.fill },
       ]
     : [];
 
@@ -71,7 +72,7 @@ export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token,
   // Chart 12: students by department.
   const deptSlices = (data?.studentsByDepartment ?? [])
     .filter((d) => d.students > 0)
-    .map((d, i) => ({ label: departmentLabel(d), value: d.students, color: CHART_COLORS[i % CHART_COLORS.length] }));
+    .map((d, i) => ({ label: departmentLabel(d), value: d.students, color: MEMBER_TONES[i % MEMBER_TONES.length].fill }));
 
   const failed = q.isError ? "Could not load these counts. Close and try again." : null;
 
