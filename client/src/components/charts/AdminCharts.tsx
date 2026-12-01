@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChartPanel } from "./ChartPanel";
+import { ChartPanel, type ChartCardDef, type ChartNav } from "./ChartPanel";
 import { ChartCard } from "./ChartCard";
 import { Donut, CHART_COLORS } from "./Donut";
 import { StackedBars } from "./StackedBars";
@@ -27,7 +27,7 @@ export function departmentLabel(d: { name: string; code: string }): string {
   return d.code && d.code !== d.name ? `${d.name} (${d.code})` : d.name;
 }
 
-interface Props {
+interface Props extends ChartNav {
   open: boolean;
   onClose: () => void;
   restoreFocusTo?: HTMLElement | null;
@@ -35,7 +35,7 @@ interface Props {
   users: AdminOverviewUsers | null;
 }
 
-export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token, users }: Props) {
+export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token, users, chartId, onEnlarge, onBack }: Props) {
   const q = useQuery({
     queryKey: ["admin-overview-charts"],
     queryFn: async () => {
@@ -73,8 +73,62 @@ export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token,
     .filter((d) => d.students > 0)
     .map((d, i) => ({ label: departmentLabel(d), value: d.students, color: CHART_COLORS[i % CHART_COLORS.length] }));
 
-  const loading = q.isLoading ? "Loading…" : null;
   const failed = q.isError ? "Could not load these counts. Close and try again." : null;
+
+  const cards: ChartCardDef[] = [
+    {
+      id: "accounts",
+      title: "Accounts overview",
+      node: (
+        <ChartCard
+          title="Accounts overview"
+          help="How many accounts each role has right now. It counts accounts only, not activity or quality."
+          empty={!users || roleTotal === 0 ? "No accounts yet." : null}
+          table={{ caption: "Accounts by role", columns: ["Role", "Accounts"], rows: roleSlices.map((s) => [s.label, s.value]) }}
+        >
+          <Donut slices={roleSlices} centerLabel={String(roleTotal)} ariaLabel={`Accounts by role: ${roleSlices.map((s) => `${s.label} ${s.value}`).join(", ")}`} />
+        </ChartCard>
+      ),
+    },
+    {
+      id: "account-status",
+      title: "Account status",
+      node: (
+        <ChartCard
+          title="Account status"
+          help="For each role: accounts that are active, waiting for approval (instructors), rejected, or deactivated. Counts only."
+          loading={q.isLoading}
+          empty={failed}
+          table={{
+            caption: "Account status by role",
+            columns: ["Role", ...STATUS_SERIES.map((s) => s.label)],
+            rows: roleRows.map((r) => [r.label, ...STATUS_SERIES.map((s) => r.values[s.key as keyof StatusCounts])]),
+          }}
+        >
+          <StackedBars rows={roleRows} series={STATUS_SERIES} ariaLabel="Account status by role" />
+        </ChartCard>
+      ),
+    },
+    {
+      id: "students-by-department",
+      title: "Students by department",
+      node: (
+        <ChartCard
+          title="Students by department"
+          help="Students enrolled in at least one class of each department. A student in classes of two departments counts once in each. Counts only; no names."
+          loading={q.isLoading}
+          empty={failed ?? (!q.isLoading && deptSlices.length === 0 ? "No students are enrolled in a class yet." : null)}
+          table={{ caption: "Students by department", columns: ["Department", "Students"], rows: deptSlices.map((s) => [s.label, s.value]) }}
+        >
+          <Donut
+            slices={deptSlices}
+            centerLabel={String(deptSlices.reduce((s, x) => s + x.value, 0))}
+            ariaLabel={`Students by department: ${deptSlices.map((s) => `${s.label} ${s.value}`).join(", ")}`}
+          />
+        </ChartCard>
+      ),
+    },
+  ];
 
   return (
     <ChartPanel
@@ -83,50 +137,10 @@ export default function AdminChartsPanel({ open, onClose, restoreFocusTo, token,
       restoreFocusTo={restoreFocusTo}
       title="Account charts"
       meta={{ analyzedAt: null, outdatedNote: null }}
-      groups={[
-        {
-          id: "accounts",
-          title: "Accounts",
-          children: (
-            <>
-              <ChartCard
-                title="Accounts overview"
-                help="How many accounts each role has right now. It counts accounts only, not activity or quality."
-                empty={!users || roleTotal === 0 ? "No accounts yet." : null}
-                table={{ caption: "Accounts by role", columns: ["Role", "Accounts"], rows: roleSlices.map((s) => [s.label, s.value]) }}
-              >
-                <Donut slices={roleSlices} centerLabel={String(roleTotal)} ariaLabel={`Accounts by role: ${roleSlices.map((s) => `${s.label} ${s.value}`).join(", ")}`} />
-              </ChartCard>
-
-              <ChartCard
-                title="Account status"
-                help="For each role: accounts that are active, waiting for approval (instructors), rejected, or deactivated. Counts only."
-                empty={loading ?? failed}
-                table={{
-                  caption: "Account status by role",
-                  columns: ["Role", ...STATUS_SERIES.map((s) => s.label)],
-                  rows: roleRows.map((r) => [r.label, ...STATUS_SERIES.map((s) => r.values[s.key as keyof StatusCounts])]),
-                }}
-              >
-                <StackedBars rows={roleRows} series={STATUS_SERIES} ariaLabel="Account status by role" />
-              </ChartCard>
-
-              <ChartCard
-                title="Students by department"
-                help="Students enrolled in at least one class of each department. A student in classes of two departments counts once in each. Counts only; no names."
-                empty={loading ?? failed ?? (deptSlices.length === 0 ? "No students are enrolled in a class yet." : null)}
-                table={{ caption: "Students by department", columns: ["Department", "Students"], rows: deptSlices.map((s) => [s.label, s.value]) }}
-              >
-                <Donut
-                  slices={deptSlices}
-                  centerLabel={String(deptSlices.reduce((s, x) => s + x.value, 0))}
-                  ariaLabel={`Students by department: ${deptSlices.map((s) => `${s.label} ${s.value}`).join(", ")}`}
-                />
-              </ChartCard>
-            </>
-          ),
-        },
-      ]}
+      cards={cards}
+      chartId={chartId}
+      onEnlarge={onEnlarge}
+      onBack={onBack}
     />
   );
 }

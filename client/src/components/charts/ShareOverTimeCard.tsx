@@ -50,7 +50,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
         ))}
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg bg-slate-50" role="img"
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="ft-area-reveal h-44 w-full rounded-lg bg-slate-50" role="img"
         aria-label={`${title}: ${bands.map((b) => `${b.name} ${b.latest === null ? "no share" : `${b.latest.toFixed(1)} percent`}`).join(", ")} at the latest analysis`}>
         {bands.map((b, k) => {
           const top = b.points.map((p, i) => `${x(i)},${y(p.upper)}`);

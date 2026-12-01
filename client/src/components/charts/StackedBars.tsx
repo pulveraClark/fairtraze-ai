@@ -1,5 +1,8 @@
-// Inline-SVG horizontal stacked bars, one row per item. The numbers are written under each bar as text
-// ("Active 5 · Pending 1"), so nothing depends on colour. No library.
+import { useChartCell } from "./ChartMeta";
+
+// Horizontal stacked bars, one row per item, drawn with plain elements (no library). A number is written on a
+// segment only when the segment is wide enough to hold it; every segment has a tooltip with its exact number,
+// and the enlarged view writes all the numbers under each bar, so nothing depends on colour or on hovering.
 
 export interface BarSeries {
   key: string;
@@ -12,7 +15,20 @@ export interface BarRow {
   values: Record<string, number>;
 }
 
+/** A segment must be at least this share of the bar's full width to carry its own number. */
+export const WIDE_SEGMENT_PERCENT = 12;
+
+/** Which segments are wide enough for a label, given the row values. Pure, for tests. */
+export function segmentWidths(values: Record<string, number>, series: BarSeries[], max: number): Array<{ key: string; value: number; widthPct: number; labelled: boolean }> {
+  return series.map((s) => {
+    const value = values[s.key] ?? 0;
+    const widthPct = max > 0 ? (value / max) * 100 : 0;
+    return { key: s.key, value, widthPct, labelled: value > 0 && widthPct >= WIDE_SEGMENT_PERCENT };
+  });
+}
+
 export function StackedBars({ rows, series, ariaLabel }: { rows: BarRow[]; series: BarSeries[]; ariaLabel: string }) {
+  const { enlarged } = useChartCell();
   const totals = rows.map((r) => series.reduce((s, x) => s + (r.values[x.key] ?? 0), 0));
   const max = Math.max(1, ...totals);
   return (
@@ -27,26 +43,27 @@ export function StackedBars({ rows, series, ariaLabel }: { rows: BarRow[]; serie
       </ul>
       <ul className="space-y-3">
         {rows.map((r, i) => {
-          let x = 0;
           const text = series.map((s) => `${s.label} ${r.values[s.key] ?? 0}`).join(" · ");
+          const segs = segmentWidths(r.values, series, max);
           return (
             <li key={r.label}>
               <div className="flex items-baseline justify-between gap-2 text-sm text-slate-900">
                 <span className="min-w-0 [overflow-wrap:anywhere] font-medium">{r.label}</span>
                 <span className="shrink-0 tabular-nums">{totals[i]}</span>
               </div>
-              <svg viewBox="0 0 100 8" preserveAspectRatio="none" className="my-1 h-3 w-full" role="img" aria-label={`${r.label}: ${text}`}>
-                <rect x="0" y="0" width="100" height="8" fill="#f1f5f9" />
-                {series.map((s) => {
-                  const v = r.values[s.key] ?? 0;
-                  if (v <= 0) return null;
-                  const w = (v / max) * 100;
-                  const el = <rect key={s.key} x={x} y="0" width={w} height="8" fill={s.color} stroke="#ffffff" strokeWidth="0.3" />;
-                  x += w;
-                  return el;
-                })}
-              </svg>
-              <p className="text-xs tabular-nums text-slate-700">{text}</p>
+              <div role="img" aria-label={`${r.label}: ${text}`} className="ft-bar-grow my-1 flex h-6 w-full overflow-hidden rounded bg-slate-100">
+                {segs.map((g, k) => g.value > 0 && (
+                  <span
+                    key={g.key}
+                    title={`${r.label}, ${series[k].label}: ${g.value}`}
+                    className="flex min-w-0 items-center justify-center border-r border-white text-xs font-semibold tabular-nums text-white last:border-r-0"
+                    style={{ width: `${g.widthPct}%`, background: series[k].color }}
+                  >
+                    {g.labelled ? g.value : ""}
+                  </span>
+                ))}
+              </div>
+              {enlarged && <p className="text-sm tabular-nums text-slate-800">{text}</p>}
             </li>
           );
         })}

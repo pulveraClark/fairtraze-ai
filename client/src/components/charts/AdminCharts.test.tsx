@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import AdminChartsPanel from "./AdminCharts";
 
@@ -21,7 +21,7 @@ function mount(fetchImpl: () => Promise<Response>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <AdminChartsPanel open onClose={() => {}} token="t" users={users} />
+      <AdminChartsPanel open onClose={() => {}} chartId={null} onEnlarge={() => {}} onBack={() => {}} token="t" users={users} />
     </QueryClientProvider>,
   );
 }
@@ -36,6 +36,12 @@ describe("AdminChartsPanel", () => {
     expect(screen.getByText("Computer Studies (CCS)").closest("li")?.textContent).toContain("5 (100%)");
     expect(screen.queryByText(/Business/)).toBeNull(); // empty departments are left out
     expect(screen.getByRole("img", { name: /Instructors: Active 1 · Pending approval 1/ })).toBeTruthy();
+  });
+
+  it("shows exactly 3 cards in one grid", async () => {
+    mount(async () => new Response(JSON.stringify(data), { status: 200 }));
+    const grid = screen.getByTestId("chart-grid");
+    expect(within(grid).getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Accounts overview", "Account status", "Students by department"]);
   });
 
   it("shows a calm message for the broken endpoint and still shows the role chart", async () => {

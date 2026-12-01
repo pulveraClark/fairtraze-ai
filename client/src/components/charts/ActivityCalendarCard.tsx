@@ -63,7 +63,8 @@ export function ActivityCalendarCard({ data, title, help }: { data: Pick<ChartDa
                   title={`${shortDay(c.day)}: ${c.count}`}
                   aria-label={`${shortDay(c.day)}: ${c.count} ${c.count === 1 ? "record" : "records"}`}
                   role="img"
-                  className={`flex h-7 w-7 items-center justify-center rounded border text-xs tabular-nums ${LEVEL_STYLE[c.level]}`}
+                  style={{ ["--i" as string]: Math.min(i, 20) }}
+                  className={`ft-cell-in flex h-7 w-7 items-center justify-center rounded border text-xs tabular-nums ${LEVEL_STYLE[c.level]}`}
                 >
                   {c.count > 0 ? c.count : ""}
                 </span>

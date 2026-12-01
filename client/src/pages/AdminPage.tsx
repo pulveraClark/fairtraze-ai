@@ -870,7 +870,7 @@ export function AdminPage() {
           </div>
           {charts.open && (
             <Suspense fallback={null}>
-              <AdminChartsPanel open onClose={charts.closePanel} restoreFocusTo={chartsBtn.current} token={token} users={overview?.users ?? null} />
+              <AdminChartsPanel open onClose={charts.closePanel} chartId={charts.chartId} onEnlarge={charts.openChart} onBack={charts.backToGrid} restoreFocusTo={chartsBtn.current} token={token} users={overview?.users ?? null} />
             </Suspense>
           )}
 

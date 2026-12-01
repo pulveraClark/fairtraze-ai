@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import LeaderChartsPanel from "./LeaderCharts";
 import { countTasksByStatus } from "../../lib/chartData";
 
@@ -20,7 +20,7 @@ describe("countTasksByStatus", () => {
 });
 
 describe("LeaderChartsPanel: task progress", () => {
-  const props = { open: true, onClose: () => {}, projectId: 7, analyzedAt: new Date(Date.now() - 3600_000).toISOString() };
+  const props = { chartId: null, onEnlarge: () => {}, onBack: () => {}, open: true, onClose: () => {}, projectId: 7, analyzedAt: new Date(Date.now() - 3600_000).toISOString() };
 
   it("shows each status with its count and percent, last analyzed and no outdated note when current", () => {
     state.data = tasks; state.isLoading = false; state.isError = false;
@@ -30,6 +30,18 @@ describe("LeaderChartsPanel: task progress", () => {
     expect(screen.getByText("Done").closest("li")?.textContent).toContain("1 (25%)");
     expect(screen.getAllByText(/Last analyzed 1 hour ago/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/outdated/i)).toBeNull();
+  });
+
+  it("shows exactly 3 cards in one grid, each with an Enlarge button once it has data", () => {
+    state.data = tasks; state.isLoading = false; state.isError = false;
+    render(<LeaderChartsPanel {...props} outdated={false} />);
+    const grid = screen.getByTestId("chart-grid");
+    expect(within(grid).getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Team share over time", "Active days", "Task progress"]);
+    expect(within(grid).getByRole("button", { name: "Enlarge Task progress" })).toBeTruthy();
+    // The cards that wait for data show a quiet placeholder instead.
+    expect(within(grid).getAllByTestId("chart-skeleton")).toHaveLength(2);
+    // One header for the panel: the cards repeat no "last analyzed" line.
+    expect(within(grid).queryByText(/Last analyzed/)).toBeNull();
   });
 
   it("shows the outdated note and an empty state with no tasks", () => {

@@ -1,8 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { CARD } from "../ui/styles";
+import { CARD, FOCUS_LIGHT } from "../ui/styles";
 import { InfoTip } from "../ui/InfoTip";
 import { formatAnalyzedExact, formatLastAnalyzedShort } from "../../lib/analysisFreshness";
-import { useChartMeta } from "./ChartMeta";
+import { useChartCell, useChartMeta } from "./ChartMeta";
 
 export interface ChartTableData {
   caption: string;
@@ -54,14 +54,28 @@ interface Props {
   help: ReactNode;
   /** Message instead of the chart when there is nothing to draw; null/undefined draws the chart. */
   empty?: string | null;
+  /** The data is still loading: a quiet static placeholder (no spinner) instead of the chart. */
+  loading?: boolean;
   /** The same numbers as a table, for when the chart fails to draw. */
   table?: ChartTableData;
   children: ReactNode;
 }
 
-export function ChartCard({ title, help, empty, table, children }: Props) {
+/** Quiet placeholder while data loads. Static, so it never moves. */
+function Skeleton() {
+  return (
+    <div data-testid="chart-skeleton" role="status" aria-label="Loading" className="space-y-2" aria-live="polite">
+      <div className="h-28 rounded-lg bg-slate-100" />
+      <div className="h-3 w-2/3 rounded bg-slate-100" />
+      <div className="h-3 w-1/2 rounded bg-slate-100" />
+    </div>
+  );
+}
+
+export function ChartCard({ title, help, empty, loading = false, table, children }: Props) {
   const meta = useChartMeta();
-  const body = empty ? (
+  const cell = useChartCell();
+  const body = loading ? <Skeleton /> : empty ? (
     <p className="rounded-lg bg-slate-50 px-3 py-4 text-sm text-slate-700" data-testid="chart-empty">{empty}</p>
   ) : (
     <ChartBoundary
@@ -76,18 +90,31 @@ export function ChartCard({ title, help, empty, table, children }: Props) {
     </ChartBoundary>
   );
   return (
-    <section className={`${CARD} h-full p-4`} aria-label={title}>
-      <div className="mb-1 flex items-start justify-between gap-2">
+    <section className={`${CARD} ft-chart-card flex h-full flex-col p-4`} aria-label={title}>
+      <div className="mb-2 flex items-start justify-between gap-2">
         <h3 className="text-base font-semibold leading-snug text-slate-900">{title}</h3>
-        <InfoTip label={`About ${title}`}>{help}</InfoTip>
+        <span className="flex shrink-0 items-center gap-1">
+          <InfoTip label={`About ${title}`}>{help}</InfoTip>
+          {cell.onEnlarge && cell.id && !cell.enlarged && !loading && !empty && (
+            <button
+              type="button"
+              data-enlarge={cell.id}
+              aria-label={`Enlarge ${title}`}
+              onClick={() => cell.onEnlarge!(cell.id!)}
+              className={`min-h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 ${FOCUS_LIGHT}`}
+            >
+              Enlarge
+            </button>
+          )}
+        </span>
       </div>
-      {meta.analyzedAt && (
-        <p className="mb-2 text-xs text-slate-700" title={formatAnalyzedExact(meta.analyzedAt)}>{formatLastAnalyzedShort(meta.analyzedAt)}</p>
+      {cell.enlarged && (
+        <div className="mb-3 space-y-1" data-testid="chart-status">
+          {meta.analyzedAt && <p className="text-sm text-slate-700" title={formatAnalyzedExact(meta.analyzedAt)}>{formatLastAnalyzedShort(meta.analyzedAt)} ({formatAnalyzedExact(meta.analyzedAt)})</p>}
+          {meta.outdatedNote && <p className="text-sm font-medium text-amber-900" role="note">{meta.outdatedNote}</p>}
+        </div>
       )}
-      {meta.outdatedNote && (
-        <p className="mb-2 text-xs font-medium text-amber-900" role="note">{meta.outdatedNote}</p>
-      )}
-      {body}
+      <div className="min-h-0 flex-1">{body}</div>
     </section>
   );
 }

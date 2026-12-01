@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import InstructorChartsPanel from "./InstructorCharts";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
@@ -20,13 +19,12 @@ const members = [
   { studentName: "Ben", github: { commitImpactBreakdown: { structural: 0, functional: 3, cosmetic: 0, trivial: 4 } } },
   { studentName: "Cai" },
 ] as never;
-const props = { members, sourceType: "COMBINED" as const, open: true, onClose: () => {}, projectId: 4, analyzedAt: new Date(Date.now() - 2 * 3600_000).toISOString() };
+const props = { chartId: null, onEnlarge: () => {}, onBack: () => {}, members, sourceType: "COMBINED" as const, open: true, onClose: () => {}, projectId: 4, analyzedAt: new Date(Date.now() - 2 * 3600_000).toISOString() };
 
 describe("InstructorChartsPanel", () => {
   it("commit type mix: one bar per member with commit classes (Combined members read their GitHub part)", async () => {
     state.data = data; state.isError = false; board.data = { members: [], tasks: [] };
     render(<InstructorChartsPanel {...props} outdated={false} />);
-    await userEvent.setup().click(within(screen.getByRole("navigation", { name: "Chart groups" })).getByRole("button", { name: "Type of work" }));
     expect(screen.getByRole("img", { name: "Ana: Structural 2 · Functional 5 · Cosmetic 1 · Trivial 0" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "Ben: Structural 0 · Functional 3 · Cosmetic 0 · Trivial 4" })).toBeTruthy();
     expect(screen.queryByRole("img", { name: /^Cai:/ })).toBeNull();
@@ -41,9 +39,25 @@ describe("InstructorChartsPanel", () => {
       ],
     };
     render(<InstructorChartsPanel {...props} outdated={false} />);
-    await userEvent.setup().click(within(screen.getByRole("navigation", { name: "Chart groups" })).getByRole("button", { name: "Tasks" }));
     expect(screen.getByRole("img", { name: "Ana: To do 1 · In progress 0 · In review 0 · Done 1" })).toBeTruthy();
     expect(screen.getByRole("img", { name: /Unassigned: To do 1/ })).toBeTruthy();
+  });
+
+  it("shows 5 cards in one grid (a sixth slot stays empty) and no jump menu", () => {
+    state.data = data; state.isError = false; board.data = { members: [], tasks: [] };
+    render(<InstructorChartsPanel {...props} outdated={false} />);
+    const grid = screen.getByTestId("chart-grid");
+    expect(within(grid).getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual([
+      "Share over time", "Commit type mix", "Brief check coverage", "Activity calendar", "Tasks per member",
+    ]);
+    expect(screen.queryByRole("navigation", { name: "Chart groups" })).toBeNull();
+    expect(within(grid).queryByText(/Last analyzed/)).toBeNull();
+  });
+
+  it("an editor-only group has no commit type mix card", () => {
+    state.data = data; state.isError = false; board.data = { members: [], tasks: [] };
+    render(<InstructorChartsPanel {...props} sourceType="EDITOR" outdated={false} />);
+    expect(within(screen.getByTestId("chart-grid")).queryByRole("region", { name: "Commit type mix" })).toBeNull();
   });
 
   it("share over time: ends on the current report's numbers", () => {
@@ -63,8 +77,7 @@ describe("InstructorChartsPanel", () => {
     state.data = data; state.isError = false;
     render(<InstructorChartsPanel {...props} outdated />);
     expect(screen.getByRole("dialog", { name: "Group charts" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Work over time" })).toBeTruthy();
-    expect(screen.getByText("2 active days")).toBeTruthy();
+        expect(screen.getByText("2 active days")).toBeTruthy();
     expect(screen.getAllByText(/Last analyzed 2 hours ago/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/outdated/i).length).toBeGreaterThan(0);
   });

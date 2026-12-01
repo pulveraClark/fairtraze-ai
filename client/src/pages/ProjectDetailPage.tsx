@@ -710,6 +710,9 @@ export function ProjectDetailPage({ projectId }: Props) {
                 <InstructorChartsPanel
                   open
                   onClose={charts.closePanel}
+                  chartId={charts.chartId}
+                  onEnlarge={charts.openChart}
+                  onBack={charts.backToGrid}
                   restoreFocusTo={chartsBtn.current}
                   projectId={projectId}
                   analyzedAt={stored.analyzedAt}

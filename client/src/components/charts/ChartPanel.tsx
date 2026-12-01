@@ -1,60 +1,67 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Modal } from "../ui/Modal";
 import { FOCUS_LIGHT } from "../ui/styles";
 import { LastAnalyzed } from "../LastAnalyzed";
-import { ChartMetaProvider, type ChartMeta } from "./ChartMeta";
+import { ChartCellProvider, ChartMetaProvider, type ChartMeta } from "./ChartMeta";
 
 export const CHARTS_BUTTON_LABEL = "View charts";
 
-export interface ChartGroupDef {
+export interface ChartCardDef {
   id: string;
   title: string;
-  children: ReactNode;
+  /** The card (a ChartCard inside). It is rendered in the grid and, enlarged, on its own. */
+  node: ReactNode;
 }
 
-interface Props {
+/** What a page's hook gives the panel for Enlarge and Back (see useChartsPanel). */
+export interface ChartNav {
+  chartId: string | null;
+  onEnlarge: (id: string) => void;
+  onBack: () => void;
+}
+
+interface Props extends ChartNav {
   open: boolean;
   onClose: () => void;
   /** The "View charts" button that opened the panel; focus returns to it. */
   restoreFocusTo?: HTMLElement | null;
   title?: string;
   meta: ChartMeta;
-  groups: ChartGroupDef[];
+  cards: ChartCardDef[];
 }
 
 /**
- * Full-screen charts panel, the same for every role: header (title, last analyzed, outdated note),
- * short group headings (the first open, the others collapsible) and, with more than one group, a jump menu.
- * Built on Modal: focus trap, Esc, scroll lock, focus return, role=dialog, never printed.
+ * Charts panel, the same for every role: one header (title, last analyzed, outdated note) and a grid of equal
+ * cards, or one chart enlarged with "Back to all charts". Built on Modal: focus trap, Esc, scroll lock, focus
+ * return, role=dialog, never printed. An unknown chart id shows the grid.
  */
-export function ChartPanel({ open, onClose, restoreFocusTo, title = "Charts", meta, groups }: Props) {
-  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(groups[0] ? [groups[0].id] : []));
-  const refs = useRef<Record<string, HTMLElement | null>>({});
-  const many = groups.length > 1;
+export function ChartPanel({ open, onClose, restoreFocusTo, title = "Charts", meta, cards, chartId, onEnlarge, onBack }: Props) {
   const metaValue = useMemo(() => meta, [meta]);
+  const enlarged = chartId ? cards.find((c) => c.id === chartId) ?? null : null;
+  const backRef = useRef<HTMLButtonElement>(null);
+  const lastEnlarged = useRef<string | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
 
-  const toggle = (id: string) =>
-    setOpenIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-
-  const jump = (id: string) => {
-    setOpenIds((prev) => new Set(prev).add(id));
-    // After the group has expanded, bring it into view and move focus to its heading button.
-    requestAnimationFrame(() => {
-      const el = refs.current[id];
-      el?.scrollIntoView?.({ block: "start" });
-      el?.querySelector<HTMLElement>("button[aria-expanded]")?.focus();
-    });
-  };
+  // Focus: into "Back to all charts" when a chart opens; back to that card's Enlarge button when it closes.
+  useEffect(() => {
+    if (enlarged) {
+      lastEnlarged.current = enlarged.id;
+      backRef.current?.focus();
+    } else if (lastEnlarged.current) {
+      const id = lastEnlarged.current;
+      lastEnlarged.current = null;
+      const btn = Array.from(gridRef.current?.querySelectorAll<HTMLElement>("[data-enlarge]") ?? []).find((b) => b.dataset.enlarge === id);
+      btn?.focus();
+    }
+  }, [enlarged]);
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={title}
+      size="xl"
+      panelClassName="ft-chart-panel"
       restoreFocusTo={restoreFocusTo}
       heading={
         <div>
@@ -65,49 +72,27 @@ export function ChartPanel({ open, onClose, restoreFocusTo, title = "Charts", me
       }
     >
       <ChartMetaProvider value={metaValue}>
-        {many && (
-          <nav aria-label="Chart groups" className="mb-4 flex flex-wrap gap-2">
-            {groups.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => jump(g.id)}
-                className={`min-h-9 rounded-full border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 ${FOCUS_LIGHT}`}
-              >
-                {g.title}
-              </button>
+        {enlarged ? (
+          <div key={`big-${enlarged.id}`} className="ft-chart-fade space-y-3" data-testid="chart-enlarged">
+            <button
+              ref={backRef}
+              type="button"
+              onClick={onBack}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 ${FOCUS_LIGHT}`}
+            >
+              <span aria-hidden="true">←</span> Back to all charts
+            </button>
+            <ChartCellProvider value={{ id: enlarged.id, index: 0, enlarged: true, onEnlarge: null }}>{enlarged.node}</ChartCellProvider>
+          </div>
+        ) : (
+          <div ref={gridRef} key="grid" className="ft-chart-grid ft-chart-fade" data-testid="chart-grid">
+            {cards.map((c, i) => (
+              <div key={c.id} className="ft-chart-card-wrap" style={{ ["--i" as string]: i }}>
+                <ChartCellProvider value={{ id: c.id, index: i, enlarged: false, onEnlarge }}>{c.node}</ChartCellProvider>
+              </div>
             ))}
-          </nav>
+          </div>
         )}
-        <div className="space-y-4">
-          {groups.map((g) => {
-            const expanded = openIds.has(g.id);
-            const regionId = `chart-group-${g.id}`;
-            return (
-              <section key={g.id} ref={(el) => { refs.current[g.id] = el; }} aria-label={g.title}>
-                {many ? (
-                  <h3 className="mb-2">
-                    <button
-                      type="button"
-                      aria-expanded={expanded}
-                      aria-controls={regionId}
-                      onClick={() => toggle(g.id)}
-                      className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-1 text-left text-base font-semibold text-slate-900 hover:bg-slate-50 ${FOCUS_LIGHT}`}
-                    >
-                      <span>{g.title}</span>
-                      <span aria-hidden="true" className="text-slate-700">{expanded ? "−" : "+"}</span>
-                    </button>
-                  </h3>
-                ) : (
-                  <h3 className="mb-2 text-base font-semibold text-slate-900">{g.title}</h3>
-                )}
-                <div id={regionId} hidden={many && !expanded} className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
-                  {g.children}
-                </div>
-              </section>
-            );
-          })}
-        </div>
       </ChartMetaProvider>
     </Modal>
   );

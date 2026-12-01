@@ -627,3 +627,37 @@ body {
     cursor: grabbing;
   }
 }
+
+/* ── "View charts" panel: grid layout and subtle motion ─────────────────────────────────────────────────── */
+/* Layout (always on): equal cards, 3 columns from 1000px, 2 from 640px, 1 below. With an odd number of cards on
+   two columns the last card spans both so the tablet grid has no hole. */
+.ft-chart-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: stretch; }
+.ft-chart-grid > .ft-chart-card-wrap { min-width: 0; }
+@media (min-width: 640px) {
+  .ft-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ft-chart-grid > .ft-chart-card-wrap:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+  .ft-chart-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ft-chart-grid > .ft-chart-card-wrap:last-child:nth-child(odd) { grid-column: auto; }
+}
+
+/* charts motion: start. Everything that moves is inside this one rule, so "reduce motion" gets none of it.
+   One-time, under a second, nothing loops, numbers and labels are in the page from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ft-chart-panel-in { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: none; } }
+  @keyframes ft-chart-card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes ft-chart-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ft-chart-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+  .ft-chart-panel { animation: ft-chart-panel-in 200ms ease-out both; }
+  .ft-chart-card-wrap { animation: ft-chart-card-in 300ms ease-out both; animation-delay: calc(var(--i, 0) * 60ms); }
+  .ft-chart-fade { animation: ft-chart-fade 250ms ease-out both; }
+  .ft-bar-grow { animation: ft-chart-reveal 500ms ease-out both; }
+  .ft-area-reveal { animation: ft-chart-reveal 600ms ease-out both; }
+  .ft-donut-in { animation: ft-chart-fade 400ms ease-out both; }
+  .ft-cell-in { animation: ft-chart-fade 250ms ease-out both; animation-delay: calc(var(--i, 0) * 15ms); }
+  .ft-chart-card { transition: border-color 150ms ease, box-shadow 150ms ease; }
+  .ft-chart-card:hover, .ft-chart-card:focus-within { border-color: #818cf8; box-shadow: 0 4px 14px rgba(67, 56, 202, 0.12); }
+}
+/* charts motion: end */

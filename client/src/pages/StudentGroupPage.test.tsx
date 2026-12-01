@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "../router";
@@ -81,6 +81,22 @@ describe("StudentGroupPage", () => {
   it("a plain member sees no Print evidence report button", () => {
     renderPage();
     expect(screen.queryByRole("button", { name: "Print evidence report" })).toBeNull();
+  });
+
+  it("a plain member has no View charts button; the leader of a group with a team view has one", () => {
+    window.history.pushState({}, "", REPORT);
+    renderPage();
+    expect(screen.queryByRole("button", { name: "View charts" })).toBeNull();
+    cleanup();
+    state.data = groupFixture({
+      membership: { role: "LEADER", functionalRoles: ["DEVELOPER"], joinedAt: "", roleSuggestion: null },
+      report: {
+        ...(groupFixture().report as object),
+        team: [{ userId: 1, name: "Ana Cruz", isLeader: true, functionalRoles: ["DEVELOPER"], hasAvatar: false, avatarUpdatedAt: null, contributionShare: 1, githubContributionShare: 1, documentContributionShare: 0, flags: [], tasks: { open: 0, done: 0 } }],
+      },
+    });
+    renderPage();
+    expect(screen.getByRole("button", { name: "View charts" })).toBeTruthy();
   });
 
   // LDR-05

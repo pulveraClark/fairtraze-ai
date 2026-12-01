@@ -20,12 +20,15 @@ export function percentText(value: number, total: number): string {
 const R = 40;
 const C = 2 * Math.PI * R;
 
+import { useChartCell } from "./ChartMeta";
+
 export function Donut({ slices, centerLabel, ariaLabel }: { slices: DonutSlice[]; centerLabel?: string; ariaLabel: string }) {
+  const { enlarged } = useChartCell();
   const total = slices.reduce((s, x) => s + x.value, 0);
   let offset = 0;
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
-      <svg viewBox="0 0 100 100" className="h-40 w-40 shrink-0" role="img" aria-label={ariaLabel}>
+    <div className={`flex flex-col items-center gap-4 ${enlarged ? "md:flex-row md:justify-center" : ""}`}>
+      <svg viewBox="0 0 100 100" className={`ft-donut-in shrink-0 ${enlarged ? "h-56 w-56" : "h-36 w-36"}`} role="img" aria-label={ariaLabel}>
         <circle cx="50" cy="50" r={R} fill="none" stroke="#e2e8f0" strokeWidth="14" />
         {total > 0 && slices.map((s) => {
           if (s.value <= 0) return null;

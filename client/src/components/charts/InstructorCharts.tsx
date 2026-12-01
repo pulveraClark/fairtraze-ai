@@ -1,4 +1,5 @@
-import { ChartPanel } from "./ChartPanel";
+import type { ReactNode } from "react";
+import { ChartPanel, type ChartCardDef, type ChartNav } from "./ChartPanel";
 import { ChartCard } from "./ChartCard";
 import { ActivityCalendarCard } from "./ActivityCalendarCard";
 import { ShareOverTimeCard } from "./ShareOverTimeCard";
@@ -15,10 +16,10 @@ import { CHART_COLORS } from "./Donut";
 import type { AnyScoredMember } from "@shared/types";
 import { TASK_STATUSES, TASK_STATUS_LABELS } from "@shared/taskTypes";
 
-// The instructor's charts for one group, in short groups with a jump menu. Display only: every number is one
+// The instructor's charts for one group, as a grid of equal cards (Enlarge shows one on its own). Display only: every number is one
 // the report or the board already shows. Loaded only when the panel opens.
 
-interface Props {
+interface Props extends ChartNav {
   open: boolean;
   onClose: () => void;
   restoreFocusTo?: HTMLElement | null;
@@ -33,20 +34,20 @@ interface Props {
   briefCheck?: AiBriefCheck;
 }
 
-export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, projectId, analyzedAt, outdated, members, sourceType, briefCheck }: Props) {
+export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, projectId, analyzedAt, outdated, members, sourceType, briefCheck, chartId, onEnlarge, onBack }: Props) {
   const chart = useChartDataQuery(projectId, open);
   const { token } = useAuth();
   const marks = useRequirementMarks(projectId, token, "instructor");
   const board = useTaskBoardQuery(projectId);
   const taskRows = board.data ? countTasksByMember(board.data.tasks, board.data.members) : [];
   const taskSeries = TASK_STATUSES.map((st) => ({ key: st, label: TASK_STATUS_LABELS[st], color: TASK_STATUS_COLOR[st] }));
-  const taskEmpty = board.isError ? "Could not load the tasks. Close and try again." : board.isLoading ? "Loading…" : (board.data?.tasks.length ?? 0) === 0 ? "No tasks yet." : null;
+  const taskEmpty = board.isError ? "Could not load the tasks. Close and try again." : (board.data?.tasks.length ?? 0) === 0 && !board.isLoading ? "No tasks yet." : null;
   const mixRows = commitMixRows(members as never);
   const mixSeries = COMMIT_CLASSES.map((k, i) => ({ key: k, label: k[0].toUpperCase() + k.slice(1), color: [CHART_COLORS[0], CHART_COLORS[1], CHART_COLORS[2], CHART_COLORS[7]][i] }));
-  const mixGroup = sourceType === "EDITOR" ? [] : [{
-    id: "type",
-    title: "Type of work",
-    children: (
+  const mixCard: ChartCardDef[] = sourceType === "EDITOR" ? [] : [{
+    id: "commit-mix",
+    title: "Commit type mix",
+    node: (
       <ChartCard
         title="Commit type mix"
         help="Each commit is sorted by size and kind: structural (new files or many files), functional (an ordinary source change), cosmetic (formatting or tiny edits) or trivial. Only the newest 100 commits per member are sorted. It shows what kind of change was recorded, not whether it was good."
@@ -61,7 +62,56 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
       </ChartCard>
     ),
   }];
-  const wait = chart.isError ? "Could not load the charts. Close and try again." : "Loading…";
+  const failed = chart.isError ? "Could not load the charts. Close and try again." : null;
+  const pending = (title: string, help: string): ReactNode => (
+    <ChartCard title={title} help={help} loading={!chart.isError} empty={failed}><span /></ChartCard>
+  );
+
+  const cards: ChartCardDef[] = [
+    {
+      id: "share-over-time",
+      title: "Share over time",
+      node: chart.data ? (
+        <ShareOverTimeCard
+          data={chart.data}
+          title="Share over time"
+          help="How each member's share of the group's recorded work changed from one analysis to the next; the right-hand end is the share in the current report. Only analyses made with the current scoring rules are used. It shows recorded activity, not quality, and it is not a grade."
+        />
+      ) : pending("Share over time", "Each member's share across analyses. Recorded activity, not quality."),
+    },
+    ...mixCard,
+    { id: "brief-coverage", title: "Brief check coverage", node: <BriefCoverageCard check={briefCheck} marks={marks.marks} /> },
+    {
+      id: "activity-calendar",
+      title: "Activity calendar",
+      node: chart.data ? (
+        <ActivityCalendarCard
+          data={chart.data}
+          title="Activity calendar"
+          help="Each square is a day (Philippine time) with commits or editing sessions, and the number says how many. Use the menu to look at one member. It shows recorded activity, not quality or effort."
+        />
+      ) : pending("Activity calendar", "Days with commits or editing sessions. Recorded activity, not quality."),
+    },
+    {
+      id: "tasks-per-member",
+      title: "Tasks per member",
+      node: (
+        <ChartCard
+          title="Tasks per member"
+          help="How many tasks each member has to do, in progress, in review or done. Tasks are planning notes. They are not part of any contribution share, flag or team-health result."
+          loading={board.isLoading}
+          empty={taskEmpty}
+          table={{
+            caption: "Tasks per member by status",
+            columns: ["Member", ...taskSeries.map((s) => s.label)],
+            rows: taskRows.map((r) => [r.label, ...TASK_STATUSES.map((st) => r.values[st])]),
+          }}
+        >
+          <StackedBars rows={taskRows} series={taskSeries} ariaLabel="Tasks per member by status" />
+        </ChartCard>
+      ),
+    },
+  ];
 
   return (
     <ChartPanel
@@ -70,52 +120,10 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
       restoreFocusTo={restoreFocusTo}
       title="Group charts"
       meta={{ analyzedAt, outdatedNote: outdated ? OUTDATED_CHART_NOTE : null }}
-      groups={[
-        {
-          id: "time",
-          title: "Work over time",
-          children: chart.data ? (
-            <>
-            <ShareOverTimeCard
-              data={chart.data}
-              title="Share over time"
-              help="How each member's share of the group's recorded work changed from one analysis to the next; the right-hand end is the share in the current report. Only analyses made with the current scoring rules are used. It shows recorded activity, not quality, and it is not a grade."
-            />
-            <ActivityCalendarCard
-              data={chart.data}
-              title="Activity calendar"
-              help="Each square is a day (Philippine time) with commits or editing sessions, and the number says how many. Use the menu to look at one member. It shows recorded activity, not quality or effort."
-            />
-            </>
-          ) : (
-            <ChartCard title="Activity calendar" help="Days with commits or editing sessions. Recorded activity, not quality." empty={wait}><span /></ChartCard>
-          ),
-        },
-        ...mixGroup,
-        {
-          id: "ai",
-          title: "AI review",
-          children: <BriefCoverageCard check={briefCheck} marks={marks.marks} />,
-        },
-        {
-          id: "tasks",
-          title: "Tasks",
-          children: (
-            <ChartCard
-              title="Tasks per member"
-              help="How many tasks each member has to do, in progress, in review or done. Tasks are planning notes. They are not part of any contribution share, flag or team-health result."
-              empty={taskEmpty}
-              table={{
-                caption: "Tasks per member by status",
-                columns: ["Member", ...taskSeries.map((s) => s.label)],
-                rows: taskRows.map((r) => [r.label, ...TASK_STATUSES.map((st) => r.values[st])]),
-              }}
-            >
-              <StackedBars rows={taskRows} series={taskSeries} ariaLabel="Tasks per member by status" />
-            </ChartCard>
-          ),
-        },
-      ]}
+      cards={cards}
+      chartId={chartId}
+      onEnlarge={onEnlarge}
+      onBack={onBack}
     />
   );
 }
