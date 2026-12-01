@@ -39,7 +39,7 @@ export const TIPS = {
   flagBasisDeadline: "The last third is counted from the group's first recorded activity up to the assignment deadline.",
   flagBasisSpan: "No deadline was set, so the last third is counted across the group's first-to-last recorded activity.",
   scoreBlend: "Your combined share is your GitHub share and your Docs share blended with these weights. Your instructor sets them.",
-  myShareChart: "Your own share of the group's recorded work after each analysis. It shows recorded activity, not quality or effort, and it is not a grade.",
+  myShareChart: "Your own share of the group's recorded work after each analysis; with too little history it shows only your current share. It shows recorded activity, not quality or effort, and it is not a grade.",
   myWorkChart: "Where your share came from, and what kind of commits you made. It shows recorded activity, not quality, and it is not a grade.",
   narrative: "A formula works out every number and flag. The AI only describes them in words, writes short AI findings that may be wrong, and never changes a number or gives a grade.",
   aiReviewClass: "When on, Generate also writes short AI findings for this class's groups. Turning it off stops AI calls and hides the AI findings from everyone.",

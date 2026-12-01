@@ -77,7 +77,7 @@ export default function InstructorChartsPanel({ open, onClose, restoreFocusTo, p
         <ShareOverTimeCard
           data={chart.data}
           title="Share over time"
-          help="How each member's share of the group's recorded work changed from one analysis to the next; the right-hand end is the share in the current report. Only analyses made with the current scoring rules are used. It shows recorded activity, not quality, and it is not a grade."
+          help="How each member's share of the group's recorded work changed from one analysis to the next; the right-hand end is the share in the current report. Only analyses made with the current scoring rules are used. With fewer than two days of history it shows each member's current share instead. It shows recorded activity, not quality, and it is not a grade."
         />
       ) : pending("Share over time", "Each member's share across analyses. Recorded activity, not quality."),
     },

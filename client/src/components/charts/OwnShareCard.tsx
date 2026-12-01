@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { MemberChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
 import { FOCUS_LIGHT } from "../ui/styles";
+import { SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
 
 // "My share over time": the member's OWN share, one point per analysis run (the last run of each day or week),
 // so the right-hand end is the share the report already shows. The dashed line is an equal split. The SVG has no
@@ -21,13 +22,26 @@ export function ownShareScaleMax(shares: number[], equalSharePct: number): numbe
 }
 
 export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; title: string; help: string }) {
-  const [unit, setUnit] = useState<"week" | "day">("week");
+  const [unit, setUnit] = useState<"week" | "day">(() => (new Set(data.history.map((p) => p.day)).size >= 2 && new Set(data.weekHistory.map((p) => p.day)).size < 2 ? "day" : "week"));
   const points = unit === "week" ? data.weekHistory : data.history;
   const max = ownShareScaleMax(points.map((p) => p.sharePct), data.equalSharePct);
   const x = (i: number) => (points.length === 1 ? 0 : (i / (points.length - 1)) * W);
   const y = (v: number) => H - (Math.min(max, Math.max(0, v)) / max) * H;
   const latest = points.length ? points[points.length - 1].sharePct : null;
   const label = (day: string) => (unit === "week" ? `Week of ${dayLabel(day)}` : dayLabel(day));
+
+  const noTrend = new Set(data.history.map((p) => p.day)).size < MIN_POINTS;
+  const current = data.history.length ? data.history[data.history.length - 1].sharePct : null;
+
+  if (noTrend) {
+    if (current === null) return <ChartCard title={title} help={help} empty={NO_CURRENT_SHARE}><span /></ChartCard>;
+    return (
+      <ChartCard title={title} help={help} table={{ caption: `${title}: your current share (percent)`, columns: ["Your share", "Equal share"], rows: [[`${current.toFixed(1)}%`, `${data.equalSharePct.toFixed(1)}%`]] }}>
+        <p className="text-base font-semibold text-slate-900" data-testid="own-current-share">Your current share: {Math.round(current * 10) / 10}%. Equal share: {Math.round(data.equalSharePct * 10) / 10}%.</p>
+        <p className="mt-2 text-xs text-slate-700" data-testid="share-trend-hint">{SHARE_TREND_HINT}</p>
+      </ChartCard>
+    );
+  }
 
   const empty = points.length < MIN_POINTS
     ? `Not enough history yet. Check again after the next analysis on a different ${unit === "week" ? "week" : "day"}.`

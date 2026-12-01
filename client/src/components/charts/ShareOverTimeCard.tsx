@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
-import { CHART_COLORS } from "./Donut";
+import { CHART_COLORS, Donut } from "./Donut";
 import { stackBands } from "../../lib/chartData";
 import { FOCUS_LIGHT } from "../ui/styles";
 
@@ -13,19 +13,60 @@ const W = 600;
 const H = 200;
 const MIN_POINTS = 2;
 
+/** Shown wherever the trend line cannot be drawn yet (also used by the member's own card). */
+export const SHARE_TREND_HINT =
+  "The trend line is not available yet. It appears after analyses on 2 different days (shown by day) and later by week. Press 'Re-analyze now' tomorrow, or wait for the hourly update.";
+export const NO_CURRENT_SHARE = "No current-rules analysis yet. Re-analyze to see the current share.";
+
+/** By day when there are 2+ different days but fewer than 2 different weeks; otherwise by week. */
+export function pickUnit(data: Pick<ChartDataDto, "history" | "weekHistory">): "week" | "day" {
+  const days = new Set(data.history.map((p) => p.day)).size;
+  const weeks = new Set(data.weekHistory.map((p) => p.day)).size;
+  return days >= 2 && weeks < 2 ? "day" : "week";
+}
+
 const dayLabel = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; title: string; help: string }) {
-  const [unit, setUnit] = useState<"week" | "day">("week");
+  const [unit, setUnit] = useState<"week" | "day">(() => pickUnit(data));
   const points = unit === "week" ? data.weekHistory : data.history;
   const bands = useMemo(() => stackBands(data, points), [data, points]);
   const n = data.members.length;
   const x = (i: number) => (points.length === 1 ? 0 : (i / (points.length - 1)) * W);
   const y = (v: number) => H - (Math.min(100, Math.max(0, v)) / 100) * H;
 
-  const empty = n === 0 || points.length < MIN_POINTS
-    ? `Not enough history yet. Check again after the next analysis on a different ${unit === "week" ? "week" : "day"}.`
+  // Fewer than 2 different days: no trend of any kind, so show the latest shares instead of an empty box.
+  const noTrend = new Set(data.history.map((p) => p.day)).size < MIN_POINTS;
+  const latestPoint = data.history.length ? data.history[data.history.length - 1] : null;
+  const slices = latestPoint
+    ? data.members.map((m, k) => ({ label: m.name, value: latestPoint.shares[String(m.userId)] ?? 0, color: CHART_COLORS[k % CHART_COLORS.length] }))
+    : [];
+
+  const empty = n === 0 ? "Not enough history yet. Check again after the next analysis."
+    : noTrend && !latestPoint ? NO_CURRENT_SHARE
+    : !noTrend && points.length < MIN_POINTS ? `Not enough history yet. Check again after the next analysis on a different ${unit === "week" ? "week" : "day"}.`
     : null;
+
+  if (noTrend && latestPoint && n > 0) {
+    const donutTable = {
+      caption: `${title}: current share (percent)`,
+      columns: ["Member", "Current share"],
+      rows: slices.map((x) => [x.label, `${x.value.toFixed(1)}%`]),
+    };
+    return (
+      <ChartCard title={title} help={help} table={donutTable}>
+        <p className="mb-2 text-sm font-medium text-slate-900">Current share</p>
+        <Donut
+          slices={slices}
+          centerLabel="Share"
+          formatValue={(sl) => `${sl.value.toFixed(1)}%`}
+          ariaLabel={`Current share: ${slices.map((x) => `${x.label} ${x.value.toFixed(1)} percent`).join(", ")}`}
+        />
+        <p className="mt-2 text-sm text-slate-800">Equal share: {data.equalSharePct}% each.</p>
+        <p className="mt-2 text-xs text-slate-700" data-testid="share-trend-hint">{SHARE_TREND_HINT}</p>
+      </ChartCard>
+    );
+  }
 
   const table = {
     caption: `${title}: share per ${unit === "week" ? "week" : "day"} (percent)`,

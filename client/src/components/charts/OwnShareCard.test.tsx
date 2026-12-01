@@ -28,9 +28,21 @@ describe("OwnShareCard", () => {
     expect(screen.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("says 'Not enough history yet' with fewer than two points", () => {
+  it("with one analysis: only the member's own current share and the hint", () => {
+    render(<OwnShareCard data={{ ...data, history: data.history.slice(2), weekHistory: data.weekHistory.slice(1) }} {...props} />);
+    expect(screen.getByTestId("own-current-share").textContent).toBe("Your current share: 33.5%. Equal share: 50%.");
+    expect(screen.getByTestId("share-trend-hint").textContent).toMatch(/2 different days/);
+    expect(screen.queryByTestId("chart-empty")).toBeNull();
+  });
+
+  it("with no analysis at all: only the 'no current-rules analysis' line", () => {
+    render(<OwnShareCard data={{ ...data, history: [], weekHistory: [] }} {...props} />);
+    expect(screen.getByTestId("chart-empty").textContent).toMatch(/^No current-rules analysis yet/);
+  });
+
+  it("2 days in one week: shown by day", () => {
     render(<OwnShareCard data={{ ...data, weekHistory: data.weekHistory.slice(0, 1) }} {...props} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/^Not enough history yet/);
+    expect(screen.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("keeps the scale at 10-100 and above both the line and the equal split", () => {

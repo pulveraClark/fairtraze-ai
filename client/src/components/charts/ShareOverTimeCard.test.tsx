@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChartDataDto } from "@shared/chartData";
-import { ShareOverTimeCard } from "./ShareOverTimeCard";
+import { ShareOverTimeCard, pickUnit, SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
 import { stackBands } from "../../lib/chartData";
 
 const members = [{ userId: 1, name: "Ana" }, { userId: 2, name: "Ben" }];
@@ -39,8 +39,29 @@ describe("ShareOverTimeCard", () => {
     expect(screen.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("explains an empty chart when there is only one analysis", () => {
-    render(<ShareOverTimeCard data={{ ...data, weekHistory: data.weekHistory.slice(0, 1) }} {...props} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/Not enough history yet\. Check again after the next analysis/);
+  it("picks by-day when there are 2+ days but fewer than 2 weeks, and shows the toggle on Day", () => {
+    const sameWeek = { ...data, weekHistory: data.weekHistory.slice(0, 1) };
+    expect(pickUnit(sameWeek)).toBe("day");
+    expect(pickUnit(data)).toBe("week");
+    render(<ShareOverTimeCard data={sameWeek} {...props} />);
+    expect(screen.getByRole("button", { name: "Day" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("chart-empty")).toBeNull();
+    expect(screen.getByRole("img", { name: /Ana 55.0 percent, Ben 45.0 percent/ })).toBeTruthy();
+  });
+
+  it("with one analysis: a current-share donut with names, percents, equal share and the hint (no empty box)", () => {
+    const one = { ...data, history: data.history.slice(2), weekHistory: data.weekHistory.slice(1) };
+    render(<ShareOverTimeCard data={one} {...props} />);
+    expect(screen.queryByTestId("chart-empty")).toBeNull();
+    expect(screen.getByRole("img", { name: /Current share: Ana 55.0 percent, Ben 45.0 percent/ })).toBeTruthy();
+    expect(screen.getByText("Ana").closest("li")?.textContent).toContain("55.0%");
+    expect(screen.getByText(/Equal share: 50% each/)).toBeTruthy();
+    expect(screen.getByTestId("share-trend-hint").textContent).toBe(SHARE_TREND_HINT);
+    expect(screen.queryByText(/gini|health|flag/i)).toBeNull();
+  });
+
+  it("with no current-rules analysis: only the hint line", () => {
+    render(<ShareOverTimeCard data={{ ...data, history: [], weekHistory: [] }} {...props} />);
+    expect(screen.getByTestId("chart-empty").textContent).toBe(NO_CURRENT_SHARE);
   });
 });

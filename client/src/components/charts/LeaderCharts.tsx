@@ -39,7 +39,7 @@ export default function LeaderChartsPanel({ open, onClose, restoreFocusTo, proje
         <ShareOverTimeCard
           data={chart.data}
           title="Team share over time"
-          help="How each member's share of the team's recorded work changed from one analysis to the next. It shows recorded activity, not quality or effort, and it is not a grade."
+          help="How each member's share of the team's recorded work changed from one analysis to the next (with too little history, their current share). It shows recorded activity, not quality or effort, and it is not a grade."
         />
       ) : pending("Team share over time", "Each member's share across analyses. Recorded activity, not quality."),
     },
