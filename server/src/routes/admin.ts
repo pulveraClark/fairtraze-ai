@@ -473,6 +473,54 @@ adminRouter.get("/api/admin/overview", ...requireRole("ADMIN"), async (_req, res
   res.json({ users });
 });
 
+// ── GET /api/admin/overview/charts ────────────────────────────────────────────
+// Counts for the admin "View charts" panel. Numbers only: no names, emails, ids of people, and nothing from
+// classes, groups, reports or documents. Former (anonymized) members are not counted. Loaded only when the
+// panel opens, so GET /api/admin/overview keeps its exact shape.
+//   byRole:  per system role, how many accounts are active, waiting for instructor approval, rejected
+//            (instructors only) or deactivated.
+//   studentsByDepartment: distinct students enrolled in at least one class section of each department
+//            (a student in classes of two departments counts once in each; the total is not a head count).
+
+adminRouter.get("/api/admin/overview/charts", ...requireRole("ADMIN"), async (_req, res) => {
+  const [rows, departments, enrollments] = await Promise.all([
+    prisma.user.groupBy({
+      by: ["systemRole", "active", "instructorStatus"],
+      where: { deletedAt: null },
+      _count: { id: true },
+    }),
+    prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }),
+    prisma.classEnrollment.findMany({
+      where: { user: { deletedAt: null, systemRole: "STUDENT" } },
+      select: { userId: true, classSection: { select: { departmentId: true } } },
+    }),
+  ]);
+
+  const empty = () => ({ active: 0, pending: 0, rejected: 0, deactivated: 0 });
+  const byRole = { students: empty(), instructors: empty(), admins: empty() };
+  for (const r of rows) {
+    const bucket = r.systemRole === "ADMIN" ? byRole.admins : r.systemRole === "INSTRUCTOR" ? byRole.instructors : byRole.students;
+    const n = r._count.id;
+    if (!r.active) bucket.deactivated += n;
+    else if (r.systemRole === "INSTRUCTOR" && r.instructorStatus === "PENDING") bucket.pending += n;
+    else if (r.systemRole === "INSTRUCTOR" && r.instructorStatus === "REJECTED") bucket.rejected += n;
+    else bucket.active += n;
+  }
+
+  const perDepartment = new Map<number, Set<number>>();
+  for (const e of enrollments) {
+    const id = e.classSection.departmentId;
+    const set = perDepartment.get(id) ?? new Set<number>();
+    set.add(e.userId);
+    perDepartment.set(id, set);
+  }
+  const studentsByDepartment = departments.map((d) => ({
+    id: d.id, name: d.name, code: d.code, students: perDepartment.get(d.id)?.size ?? 0,
+  }));
+
+  res.json({ byRole, studentsByDepartment });
+});
+
 // ── GET /api/admin/departments ────────────────────────────────────────────────
 // List all departments (institutional taxonomy — pre-created by admins).
 

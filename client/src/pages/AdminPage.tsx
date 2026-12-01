@@ -2,7 +2,7 @@ import { AppFooter } from "../components/AppFooter";
 import { BusyLabel } from "../components/ui/BusyLabel";
 import { LoadingState } from "../components/ui/LoadingState";
 import { NETWORK_ERROR_TEXT } from "../lib/failureText";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { useRouter } from "../router";
@@ -15,6 +15,8 @@ import { AdminUserDetails } from "../components/AdminUserDetails";
 import { InfoTip } from "../components/ui/InfoTip";
 import { TIPS } from "../lib/helpText";
 import { useToast } from "../components/Toast";
+import { ChartsButton } from "../components/charts/ChartsButton";
+import { useChartsPanel } from "../hooks/useChartsPanel";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { parseAdminUsersView, serializeAdminUsersView, defaultDir, hasActiveFilters, clearFilters } from "../lib/adminUsersUrl";
 import type { AdminUsersView, UserSort } from "../lib/adminUsersUrl";
@@ -86,6 +88,8 @@ function SortHeader({ label, sort, view, onSort, className = "" }: {
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
+const AdminChartsPanel = lazy(() => import("../components/charts/AdminCharts"));
+
 export function AdminPage() {
   const { user, token }  = useAuth();
   const { navigate }     = useRouter();
@@ -366,6 +370,8 @@ export function AdminPage() {
   }
 
   // ── Institution overview state ─────────────────────────────────────────────
+  const charts = useChartsPanel();
+  const chartsBtn = useRef<HTMLButtonElement>(null);
   const overviewQuery = useAdminOverviewQuery(token);
   const overview = overviewQuery.data ?? null;
   const overviewLoading = overviewQuery.isLoading;
@@ -852,13 +858,21 @@ export function AdminPage() {
             <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-widest">
               Accounts overview
             </h2>
-            <button
-              onClick={loadOverview}
-              className="ft-hit rounded px-2 text-xs text-slate-600 hover:text-slate-700 font-medium transition-colors"
-            >
-              Refresh
-            </button>
+            <div className="flex items-center gap-2">
+              <ChartsButton ref={chartsBtn} onClick={charts.openPanel} expanded={charts.open} />
+              <button
+                onClick={loadOverview}
+                className="ft-hit rounded px-2 text-xs text-slate-600 hover:text-slate-700 font-medium transition-colors"
+              >
+                Refresh
+              </button>
+            </div>
           </div>
+          {charts.open && (
+            <Suspense fallback={null}>
+              <AdminChartsPanel open onClose={charts.closePanel} restoreFocusTo={chartsBtn.current} token={token} users={overview?.users ?? null} />
+            </Suspense>
+          )}
 
           {/* Stat cards */}
           {overviewLoading && (
