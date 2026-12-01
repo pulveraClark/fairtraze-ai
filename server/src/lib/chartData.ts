@@ -131,6 +131,7 @@ export function buildQualityData(
   sourceType: ChartDataDto["sourceType"],
   people: ReadonlyMap<number, CurrentPerson>,
   highTaskCounts: ReadonlyMap<number, { done: number; total: number }> = new Map(),
+  docs: QualityDataDto["docs"] = null,
 ): QualityDataDto {
   const latest = [...runs].sort((a, b) => b.generatedAt.getTime() - a.generatedAt.getTime())[0];
   const stored = latest ? parse(latest.content) : null;
@@ -152,6 +153,7 @@ export function buildQualityData(
   return {
     sourceType,
     analyzedAt: latest ? latest.generatedAt.toISOString() : null,
+    docs,
     highTasksSetUp: [...highTaskCounts.values()].some((c) => c.total > 0),
     noTestFiles: !members.some((x) => (x.testLineSharePct ?? 0) > 0),
     members,

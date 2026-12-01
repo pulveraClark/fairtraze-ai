@@ -60,7 +60,7 @@ describe("GET /api/groups/:id/chart-data/quality", () => {
     const s = await setup();
     const res = await get(s.project, s.instructor);
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body).sort()).toEqual(["analyzedAt", "highTasksSetUp", "members", "noTestFiles", "sourceType"]);
+    expect(Object.keys(res.body).sort()).toEqual(["analyzedAt", "docs", "highTasksSetUp", "members", "noTestFiles", "sourceType"]);
     expect(keysOf(res.body).filter((k) => /gini|band|index|health|flag|narrative|share$|hint/i.test(k.replace("testLineSharePct", "")))).toEqual([]);
     expect(JSON.stringify(res.body)).not.toMatch(/gini|0\.3137|moderate risk|worth a look|free-rider|contributionShare|additions/i);
     expect(res.body.noTestFiles).toBe(false);
@@ -102,6 +102,8 @@ describe("GET /api/groups/:id/chart-data/quality", () => {
     const res = await get(s.project, s.instructor);
     expect(res.status).toBe(200);
     expect(res.body.members).toEqual([]);
+    expect(res.body.docs).toBeNull(); // no Document row: never created by this route
+    expect(await prisma.document.count({ where: { groupId: s.project.id } })).toBe(0);
   });
 
   it("leader, member, admin, another instructor and a stranger all get 403 with no data", async () => {

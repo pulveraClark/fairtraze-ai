@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { QualitySignalsCard, qualityTable, NO_TESTS_LINE, QUALITY_BADGE, HIGH_TASKS_COLUMN } from "./QualitySignalsCard";
+import { QualitySignalsCard, qualityTable, docsLine, NO_TESTS_LINE, QUALITY_BADGE, HIGH_TASKS_COLUMN } from "./QualitySignalsCard";
 import type { QualityDataDto } from "@shared/chartData";
 
 const base: QualityDataDto = {
-  sourceType: "GITHUB", analyzedAt: "2026-11-09T02:00:00Z", noTestFiles: false, highTasksSetUp: true,
+  sourceType: "GITHUB", analyzedAt: "2026-11-09T02:00:00Z", noTestFiles: false, highTasksSetUp: true, docs: { total: 9, withText: 7, missing: ["Testing", "References"] },
   members: [
     { userId: 1, name: "Ana", testLineSharePct: 20, impactMix: { structural: 2, functional: 5, cosmetic: 1, trivial: 0 }, kind: "substantial", highTasks: { done: 3, total: 4 } },
     { userId: 2, name: "Ben", testLineSharePct: null, impactMix: null, kind: "not-enough", highTasks: { done: 0, total: 0 } },
@@ -36,14 +36,21 @@ describe("QualitySignalsCard", () => {
     expect(screen.queryByText(/No tests/)).toBeNull();
   });
 
-  it("empty states: loading, error, documents-only, no members", () => {
+  it("docs line: counts and missing sections; none for GitHub-only; documents-only group still shows it", () => {
+    render(<QualitySignalsCard data={{ ...base, sourceType: "COMBINED" }} isLoading={false} isError={false} />);
+    expect(screen.getByTestId("quality-docs").textContent).toBe("7 of 9 sections have text. Missing: Testing, References.");
+    expect(docsLine({ ...base, sourceType: "GITHUB" })).toBeNull();
+    expect(docsLine({ ...base, sourceType: "COMBINED", docs: null })).toBe("No document sections yet.");
+    expect(docsLine({ ...base, sourceType: "COMBINED", docs: { total: 3, withText: 3, missing: [] } })).toBe("All 3 sections have text.");
+    expect(docsLine({ ...base, sourceType: "COMBINED", docs: { total: 9, withText: 1, missing: ["a", "b", "c", "d", "e", "f", "g", "h"] } })).toMatch(/a, b, c, d, e and 3 more\.$/);
+  });
+
+  it("empty states: loading, error, no members and no docs", () => {
     const { rerender } = render(<QualitySignalsCard isLoading isError={false} />);
     expect(screen.getByTestId("chart-skeleton")).toBeTruthy();
     rerender(<QualitySignalsCard isLoading={false} isError />);
     expect(screen.getByTestId("chart-empty").textContent).toMatch(/Could not load/);
-    rerender(<QualitySignalsCard data={{ ...base, sourceType: "EDITOR", members: [] }} isLoading={false} isError={false} />);
-    expect(screen.getByTestId("chart-empty").textContent).toMatch(/documents only/);
-    rerender(<QualitySignalsCard data={{ ...base, members: [] }} isLoading={false} isError={false} />);
+    rerender(<QualitySignalsCard data={{ ...base, sourceType: "GITHUB", members: [] }} isLoading={false} isError={false} />);
     expect(screen.getByTestId("chart-empty").textContent).toBe("Not enough data yet.");
   });
 

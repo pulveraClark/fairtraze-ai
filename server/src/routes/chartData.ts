@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireRole } from "../middleware/auth.js";
 import { LATEST_REPORT_ORDER } from "../lib/latestReport.js";
 import { currentPeopleFrom } from "../lib/currentNames.js";
+import { docsCompleteness } from "../lib/documentSections.js";
 import { buildChartData, buildMemberChartData, buildQualityData } from "../lib/chartData.js";
 
 export const chartDataRouter = Router();
@@ -123,7 +124,16 @@ chartDataRouter.get(
       high.set(g.assignedToUserId, c);
     }
 
-    res.json(buildQualityData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships), high));
+    // Document sections with real text (read-only decode of the saved state; never creates a Document row).
+    let docs: ReturnType<typeof docsCompleteness> = null;
+    if (project.assignment.sourceType !== "GITHUB") {
+      const doc = await prisma.document.findUnique({ where: { groupId: projectId }, select: { content: true, yjsState: true } });
+      if (doc) {
+        try { docs = docsCompleteness({ content: doc.content as string, yjsState: doc.yjsState }); } catch { docs = null; }
+      }
+    }
+
+    res.json(buildQualityData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships), high, docs));
   },
 );
 

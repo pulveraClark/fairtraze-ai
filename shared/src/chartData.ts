@@ -93,6 +93,8 @@ export interface QualityDataDto {
   noTestFiles: boolean;
   /** False when the team has marked no task high-priority (the card shows "Not set up"). */
   highTasksSetUp: boolean;
+  /** Sections of the group's document that have real text; null when there is no document or no section yet (GITHUB-only groups too). */
+  docs: { total: number; withText: number; missing: string[] } | null;
   /** Empty for EDITOR-only groups. */
   members: QualityMemberSignals[];
 }

@@ -16,6 +16,17 @@ export const QUALITY_BADGE = "Signals, not scores";
 export const HIGH_TASKS_COLUMN = "High-priority tasks done (marked by the team)";
 export const NO_TESTS_LINE = "No test files in this repository.";
 
+/** The team-level documents line. null = nothing to say (e.g. a GitHub-only group). */
+export function docsLine(data: QualityDataDto): string | null {
+  if (data.sourceType === "GITHUB") return null;
+  const d = data.docs;
+  if (!d) return "No document sections yet.";
+  if (d.missing.length === 0) return `All ${d.total} sections have text.`;
+  const shown = d.missing.slice(0, 5).join(", ");
+  const more = d.missing.length > 5 ? ` and ${d.missing.length - 5} more` : "";
+  return `${d.withText} of ${d.total} sections have text. Missing: ${shown}${more}.`;
+}
+
 export function qualityTable(data: QualityDataDto, detailed: boolean): ChartTableData {
   const showTests = !data.noTestFiles;
   const columns = ["Member", ...(showTests ? ["Tests"] : []), "Kind of work", HIGH_TASKS_COLUMN, ...(detailed ? ["Structural", "Functional", "Cosmetic", "Trivial"] : [])];
@@ -31,10 +42,12 @@ export function qualityTable(data: QualityDataDto, detailed: boolean): ChartTabl
 
 function Body({ data }: { data: QualityDataDto }) {
   const { enlarged } = useChartCell();
+  const docs = docsLine(data);
   return (
     <div className="space-y-3">
-      {data.noTestFiles && <p className="text-sm text-slate-800">{NO_TESTS_LINE}</p>}
-      <ChartTable data={qualityTable(data, enlarged)} />
+      {data.members.length > 0 && data.noTestFiles && <p className="text-sm text-slate-800">{NO_TESTS_LINE}</p>}
+      {data.members.length > 0 && <ChartTable data={qualityTable(data, enlarged)} />}
+      {docs && <p className="text-sm text-slate-800" data-testid="quality-docs">{docs}</p>}
     </div>
   );
 }
@@ -42,11 +55,9 @@ function Body({ data }: { data: QualityDataDto }) {
 export function QualitySignalsCard({ data, isLoading, isError }: Props) {
   const empty = isError
     ? "Could not load the quality signals. Close and try again."
-    : data && data.sourceType === "EDITOR"
-      ? "This group works in documents only, so there is no code to describe."
-      : data && data.members.length === 0
-        ? "Not enough data yet."
-        : null;
+    : data && data.members.length === 0 && !docsLine(data)
+      ? "Not enough data yet."
+      : null;
   return (
     <ChartCard
       title="Quality signals"
