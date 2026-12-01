@@ -70,11 +70,12 @@ try {
           check(text.includes("Scoring rules v2."), "rules version is shown as \"v2\"");
           check(/about [\d,]+ characters/.test(text), "self-deleted Docs count is worded 'about N characters'");
           check(!/here|harness|undefined|NaN/i.test(text), "no 'here' and no harness notes in the text");
-          check(text.includes("Images are shown but not scored") && !/never scored/.test(text), "image sentence is the plain one");
+          check(text.includes("Images count a little, up to a limit your instructor sets") && !/never scored|not scored/.test(text), "image sentence is the plain one");
           check(/Counts fully/.test(text) && /Counts less/.test(text) && /Does not count/.test(text) && !/Counted|Not counted/.test(text), "labels are Counts fully / Counts less / Does not count");
           check(text.includes("Auto-generated files (for example lock files)") && !/raw line totals|build output/.test(text), "plain words for generated files");
           check(text.includes("Lines are counted from each member's 100 most recent commits. Commits and active days use the full history."), "GitHub sample note is shown");
-          check(/25%/.test(text) && /up to 50%/.test(text) && /30%/.test(text) && /10%/.test(text), "percentages shown as 25%, 30%, 10%, up to 50%");
+          check(text.includes("Comment and import lines count less") && text.includes("Very large days and too many comment or import lines count less") && !/25%/.test(text), "comment and import lines read 'count less' with no percentage");
+          check(/up to 50%/.test(text) && /30%/.test(text) && /10%/.test(text), "percentages shown as 30%, 10%, up to 50%");
           const f = await region.evaluate((r) => {
             const px = (e) => parseFloat(getComputedStyle(e).fontSize);
             const q = (sel) => [...r.querySelectorAll(sel)];
