@@ -74,3 +74,18 @@ describe("OwnShareCard", () => {
     expect(ownShareScaleMax([95], 50)).toBe(100);
   });
 });
+
+describe("OwnShareCard older-rules note", () => {
+  const note = () => screen.queryByText("Earlier points used older scoring rules and are not shown.");
+  it("is shown only when older points were hidden, including the empty state", () => {
+    const { unmount } = render(<OwnShareCard data={data} {...props} />);
+    expect(note()).toBeNull();
+    unmount();
+    const { unmount: u2 } = render(<OwnShareCard data={{ ...data, olderRulesHidden: true }} {...props} />);
+    expect(note()).toBeTruthy();
+    u2();
+    render(<OwnShareCard data={{ ...data, olderRulesHidden: true, history: [], weekHistory: [] }} {...props} />);
+    expect(screen.getByTestId("chart-empty")).toBeTruthy();
+    expect(note()).toBeTruthy();
+  });
+});

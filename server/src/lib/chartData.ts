@@ -63,9 +63,11 @@ export function buildChartData(
 
   const dayPoints: Array<ShareHistoryPoint & { bucket: string }> = [];
   const weekPoints: Array<ShareHistoryPoint & { bucket: string }> = [];
+  let olderRulesHidden = false;
   for (const run of ordered) {
     const stored = parse(run.content);
-    if (!stored?.report || (stored.scoringRulesVersion ?? 1) !== SCORING_RULES_VERSION) continue;
+    if (!stored?.report) continue;
+    if ((stored.scoringRulesVersion ?? 1) !== SCORING_RULES_VERSION) { olderRulesHidden = true; continue; }
     const day = analysisDayOf(run.generatedAt);
     if (!day) continue;
     const shares: Record<string, number> = {};
@@ -104,6 +106,7 @@ export function buildChartData(
     sourceType,
     analyzedAt: latest ? latest.generatedAt.toISOString() : null,
     rulesOutdated: isRulesOutdated(latestStored),
+    ...(olderRulesHidden ? { olderRulesHidden: true } : {}),
     equalSharePct: members.length > 0 ? Math.round(1000 / members.length) / 10 : 0,
     members,
     history: lastPerBucket(dayPoints, CHART_HISTORY_MAX_POINTS),
@@ -199,6 +202,7 @@ export function buildMemberChartData(
     sourceType: all.sourceType,
     analyzedAt: all.analyzedAt,
     rulesOutdated: all.rulesOutdated,
+    ...(all.olderRulesHidden ? { olderRulesHidden: true } : {}),
     equalSharePct: all.equalSharePct,
     history: own(all.history),
     weekHistory: own(all.weekHistory),

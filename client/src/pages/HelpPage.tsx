@@ -12,7 +12,7 @@ import {
   HEALTHY_GINI_THRESHOLD, MODERATE_RISK_GINI_THRESHOLD,
 } from "@shared/scoring";
 import { DOCUMENT_DEFAULT_WEIGHTS, TYPICAL_SESSION_CHARS_DEFAULT, MIN_ACTIVE_DAY_RETAINED_CHARS } from "@shared/documentScoring";
-import { LINE_TYPE_WEIGHTS } from "@shared/lineClassifier";
+import { LINE_STRUCTURE_WEIGHTS, COMMENT_IMPORT_SHARE_CAP, GITHUB_DAY_CAP_LINES, GITHUB_OVER_CAP_FACTOR } from "@shared/lineStructure";
 import { DEFAULT_BLEND_WEIGHTS } from "@shared/combinedScoring";
 import { FILE_WEIGHTS } from "@shared/fileWeights";
 import {
@@ -238,7 +238,7 @@ export function HelpPage() {
           <p>Three things are measured. Each becomes your fraction of the group's total, and then they are blended.</p>
           <Rows rows={[
             ["Commits", <>How many commits you made, on a log scale, so 100 tiny commits are worth far less than 100 times one commit. Default weight {pct(gh.commits)}.</>],
-            ["Lines", <>Lines you added. Code lines count in full, comment lines count a quarter and blank lines count nothing; each is then worth more or less depending on the file type and on the commit it was in (see below). If you later delete lines that you added yourself, this drops by up to half, never to zero. Default weight {pct(gh.lines)}.</>],
+            ["Lines", <>Lines you added. Code lines count in full, comment and import lines count less, very large days count less and blank lines count nothing; each is then worth more or less depending on the file type and on the commit it was in (see below). If you later delete lines that you added yourself, this drops by up to half, never to zero. Default weight {pct(gh.lines)}.</>],
             ["Active days", <>How many different days (in Philippine time) you made at least one commit. Default weight {pct(gh.activeDays)}.</>],
           ]} />
           <p>
@@ -293,7 +293,7 @@ export function HelpPage() {
                 <li>Log scale = ln(count + 1). Self-churn discount = 1 − 0.5 × ratio, so at most half.</li>
                 <li>
                   File-type weight per added line: {Object.entries(FILE_WEIGHTS).map(([k, v]) => `${k} ${v}`).join(", ")}.
-                  Line type weight per added line: code {LINE_TYPE_WEIGHTS.code}, comment {LINE_TYPE_WEIGHTS.comment}, blank {LINE_TYPE_WEIGHTS.blank}. A line is worth its line type weight × file-type weight × commit impact.
+                  Line weight per added line: definition {LINE_STRUCTURE_WEIGHTS.definition}, control flow and return {LINE_STRUCTURE_WEIGHTS.control}, literal assignment {LINE_STRUCTURE_WEIGHTS.literalAssign}, import or comment {LINE_STRUCTURE_WEIGHTS.importOrComment}, other code {LINE_STRUCTURE_WEIGHTS.other}, blank {LINE_STRUCTURE_WEIGHTS.empty}. Imports and comments count in full up to {Math.round(COMMENT_IMPORT_SHARE_CAP * 100)}% of a commit, and a member's first {GITHUB_DAY_CAP_LINES} lines in a day count in full; the excess of both counts {GITHUB_OVER_CAP_FACTOR}. A line is worth its line weight × file-type weight × commit impact.
                 </li>
                 <li>
                   Commit impact multiplier: structural {x1(COMMIT_IMPACT.structural)} (creates {STRUCTURAL_NEW_FILES_THRESHOLD}+ new files or touches {STRUCTURAL_FILES_TOUCHED_THRESHOLD}+ files),

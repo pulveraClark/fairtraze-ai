@@ -65,6 +65,8 @@ interface Props {
   controls?: ReactNode;
   /** Sample shape for the empty state. Pass it only for a real "no data yet" (not for a load error). */
   sample?: SampleKind;
+  /** One small muted line under the body, shown in every state except loading (also when the chart is empty). */
+  note?: string | null;
   children: ReactNode;
 }
 
@@ -79,7 +81,7 @@ function Skeleton() {
   );
 }
 
-export function ChartCard({ title, help, empty, loading = false, table, badge, controls, sample, children }: Props) {
+export function ChartCard({ title, help, empty, loading = false, table, badge, controls, sample, note, children }: Props) {
   const meta = useChartMeta();
   const cell = useChartCell();
   const body = loading ? <Skeleton /> : empty && sample ? <EmptyChartFrame kind={sample} message={empty} /> : empty ? (
@@ -129,6 +131,7 @@ export function ChartCard({ title, help, empty, loading = false, table, badge, c
       )}
       {controls}
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>
+      {note && !loading && <p className="mt-2 text-xs text-slate-700" data-testid="chart-note">{note}</p>}
     </section>
   );
 }

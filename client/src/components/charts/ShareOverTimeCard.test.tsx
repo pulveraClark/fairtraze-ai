@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChartDataDto } from "@shared/chartData";
-import { ShareOverTimeCard, pickUnit, SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
+import { ShareOverTimeCard, pickUnit, SHARE_TREND_HINT, NO_CURRENT_SHARE, OLDER_RULES_HIDDEN_NOTE } from "./ShareOverTimeCard";
 import { stackBands } from "../../lib/chartData";
 import { MEMBER_TONES } from "../../lib/chartColors";
 
@@ -113,5 +113,33 @@ describe("ShareOverTimeCard", () => {
   it("with no current-rules analysis: only the hint line", () => {
     render(<ShareOverTimeCard data={{ ...data, history: [], weekHistory: [] }} {...props} />);
     expect(screen.getByTestId("chart-empty").textContent).toBe(NO_CURRENT_SHARE);
+  });
+});
+
+describe("older-rules note", () => {
+  const note = () => screen.queryByText("Earlier points used older scoring rules and are not shown.");
+  it("uses the agreed wording", () => {
+    expect(OLDER_RULES_HIDDEN_NOTE).toBe("Earlier points used older scoring rules and are not shown.");
+  });
+  it("is shown under the chart only when older points were hidden", () => {
+    const { unmount } = render(<ShareOverTimeCard data={data} {...props} />);
+    expect(note()).toBeNull();
+    unmount();
+    render(<ShareOverTimeCard data={{ ...data, olderRulesHidden: true }} {...props} />);
+    expect(note()).toBeTruthy();
+    expect(screen.getByRole("img", { name: /Ana 55.0 percent/ })).toBeTruthy();
+  });
+  it("is shown in the single-analysis state and in the empty state", () => {
+    const one = { ...data, olderRulesHidden: true, history: data.history.slice(2), weekHistory: data.weekHistory.slice(1) };
+    const { unmount } = render(<ShareOverTimeCard data={one} {...props} />);
+    expect(note()).toBeTruthy();
+    unmount();
+    render(<ShareOverTimeCard data={{ ...data, olderRulesHidden: true, history: [], weekHistory: [] }} {...props} />);
+    expect(screen.getByTestId("chart-empty").textContent).toBe(NO_CURRENT_SHARE);
+    expect(note()).toBeTruthy();
+  });
+  it("carries no Gini, band or health wording", () => {
+    render(<ShareOverTimeCard data={{ ...data, olderRulesHidden: true }} {...props} />);
+    expect(screen.getByTestId("chart-note").textContent).not.toMatch(/gini|band|health|flag|index/i);
   });
 });

@@ -57,7 +57,7 @@ export const SETTINGS_TIPS = {
   weights: "How much commits, lines and active days each count toward a member's share. They must add up to 1.",
   blend: "How much GitHub and Docs each count when a project uses both. They must add up to 1.",
   commits: "Number of commits, with diminishing returns so many tiny commits don't win.",
-  lines: "Lines added: code counts in full, comments a quarter and blank lines nothing, then by file type and commit size. Deleting your own lines lowers it a little.",
+  lines: "Lines added: code counts in full, comments and imports count less and blank lines nothing, then by file type and commit size. Deleting your own lines lowers it a little.",
   activeDays: "Days (Philippine time) with at least one commit.",
   docsWeights: "How much a member's kept text, writing sessions and active days each count in their Docs share. They must add up to 1.",
   docsRetainedText: "How much of the member's writing is still in the final document.",

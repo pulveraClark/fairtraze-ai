@@ -1,4 +1,3 @@
-import { LINE_TYPE_WEIGHTS } from "@shared/lineClassifier";
 
 export interface HelpFaqItem { id: string; q: string; a: string }
 
@@ -17,7 +16,7 @@ export const HELP_FAQ: HelpFaqItem[] = [
   { id: "faq-images", q: "Do images count?",
     a: "A little. Each different image you add counts a small amount toward your kept text, up to a limit your instructor sets. Copies of the same image and very small images do not count, and images never add editing sessions or active days. Images added before this update are shown but not counted." },
   { id: "faq-comments", q: "Do comments or formatting count?",
-    a: `Docs comments (the threads beside the document) are never scored, and formatting-only edits such as bold or headings add no share. In GitHub code, a comment line counts ${LINE_TYPE_WEIGHTS.comment} of a code line and a blank line counts ${LINE_TYPE_WEIGHTS.blank}.` },
+    a: `Docs comments (the threads beside the document) are never scored, and formatting-only edits such as bold or headings add no share. In GitHub code, comment and import lines count less than code lines and blank lines count nothing.` },
   { id: "faq-leader", q: "Does the group leader get extra credit?",
     a: "No. Leadership is an administrative label. The leader is scored on their own activity only." },
   { id: "faq-one-source", q: "I only wrote in the document (or only coded). Is that a problem?",

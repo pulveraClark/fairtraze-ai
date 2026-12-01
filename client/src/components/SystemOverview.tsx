@@ -14,7 +14,7 @@ import {
 import { DOCUMENT_DEFAULT_WEIGHTS, MIN_ACTIVE_DAY_RETAINED_CHARS } from "@shared/documentScoring";
 import { DEFAULT_BLEND_WEIGHTS } from "@shared/weights";
 import { IMAGE_CREDIT_CHARS, DEFAULT_DOCS_IMAGE_LIMIT } from "@shared/imageCredit";
-import { LINE_TYPE_WEIGHTS } from "@shared/lineClassifier";
+import { LINE_STRUCTURE_WEIGHTS } from "@shared/lineStructure";
 import { FILE_WEIGHTS } from "@shared/fileWeights";
 import { COMMIT_IMPACT } from "@shared/commitClassifier";
 import { LOW_CONTRIBUTION_LABEL } from "../lib/flagLabel";
@@ -296,7 +296,7 @@ function DataAccuracy() {
   const rules = [
     "Merge commits are excluded from line and impact analysis, so merging a teammate's branch does not credit the merger with that work.",
     `Generated files (lock files, build output, minified files, source maps) count ${num(FILE_WEIGHTS.generated)}.`,
-    `Code lines count ${num(LINE_TYPE_WEIGHTS.code)}, comment lines ${num(LINE_TYPE_WEIGHTS.comment)} and blank lines ${num(LINE_TYPE_WEIGHTS.blank)}. What a line is worth also depends on its file type and on the commit it was in, and deleting your own lines lowers it by at most half.`,
+    `A line is worth its kind: definitions ${num(LINE_STRUCTURE_WEIGHTS.definition)}, control flow ${num(LINE_STRUCTURE_WEIGHTS.control)}, literal values ${num(LINE_STRUCTURE_WEIGHTS.literalAssign)}, imports and comments ${num(LINE_STRUCTURE_WEIGHTS.importOrComment)}, other code ${num(LINE_STRUCTURE_WEIGHTS.other)} and blank or closing-only lines ${num(LINE_STRUCTURE_WEIGHTS.empty)}. What a line is worth also depends on its file type and on the commit it was in, and deleting your own lines lowers it by at most half.`,
     `An active day is a day in Philippine time. In Docs it needs at least ${MIN_ACTIVE_DAY_RETAINED_CHARS} characters written that day that are still in the document.`,
     "Writing something and later deleting it yourself reduces credit by at most 50%. Deleting a teammate's lines is not penalized.",
     "Formatting changes do not count as authored text: toggling bold or changing a heading changes no characters, so it records no contribution.",

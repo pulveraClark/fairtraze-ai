@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { DEFAULT_WEIGHTS, OVERLOAD_THRESHOLD, HEALTHY_GINI_THRESHOLD } from "@shared/scoring";
 import { COMMIT_IMPACT } from "@shared/commitClassifier";
 import { DOCUMENT_DEFAULT_WEIGHTS, MIN_ACTIVE_DAY_RETAINED_CHARS } from "@shared/documentScoring";
-import { LINE_TYPE_WEIGHTS } from "@shared/lineClassifier";
+import { LINE_STRUCTURE_WEIGHTS } from "@shared/lineStructure";
 import { RouterProvider } from "../router";
 import { HelpPage } from "./HelpPage";
 import { HELP_ANCHORS } from "../lib/helpText";
@@ -156,7 +156,7 @@ describe("HelpPage", () => {
     await user.click(screen.getByText("Show the exact numbers"));
     const exact = screen.getByText("Show the exact numbers").closest("details")!;
     expect(within(exact).getByText(/kept text 0\.37, sessions 0\.3, active days 0\.33/)).toBeInTheDocument();
-    expect(within(exact).getByText(new RegExp(`code ${LINE_TYPE_WEIGHTS.code}, comment ${LINE_TYPE_WEIGHTS.comment}, blank ${LINE_TYPE_WEIGHTS.blank}`))).toBeInTheDocument();
+    expect(within(exact).getByText(new RegExp(`definition ${LINE_STRUCTURE_WEIGHTS.definition}, control flow and return ${LINE_STRUCTURE_WEIGHTS.control}, literal assignment ${LINE_STRUCTURE_WEIGHTS.literalAssign}, import or comment ${LINE_STRUCTURE_WEIGHTS.importOrComment}, other code ${LINE_STRUCTURE_WEIGHTS.other}, blank ${LINE_STRUCTURE_WEIGHTS.empty}`))).toBeInTheDocument();
     expect(document.body.textContent).toContain(`at least ${MIN_ACTIVE_DAY_RETAINED_CHARS} characters`);
     expect(document.body.textContent).toContain("in Philippine time");
     expect(document.body.textContent).not.toMatch(/Comment and blank lines are not discounted/);

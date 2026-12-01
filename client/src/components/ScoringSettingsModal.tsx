@@ -9,6 +9,7 @@ import { Modal } from "./ui/Modal";
 import { BUTTON_PRIMARY_COMPACT, BUTTON_SECONDARY_COMPACT, FOCUS_LIGHT } from "./ui/styles";
 import { balanceWeights } from "../lib/balanceWeights";
 import { InfoTip } from "./ui/InfoTip";
+import { CountingRulesBlock } from "./CountingRulesBlock";
 import { SETTINGS_TIPS, helpLink } from "../lib/helpText";
 import { DOCUMENT_DEFAULT_WEIGHTS, DEFAULT_BLEND_WEIGHTS } from "@shared/weights";
 import { DEFAULT_DOCS_IMAGE_LIMIT, DOCS_IMAGE_LIMIT_OPTIONS, resolveDocsImageLimit } from "@shared/imageCredit";
@@ -342,6 +343,9 @@ export function ScoringSettingsModal({ assignmentId, currentConfig, sourceType, 
               />
             </div>
           </section>
+
+          {/* ── Fixed counting rules (read-only) ─────────────────────────────── */}
+          <CountingRulesBlock showCode={showCode} showDocs={showDocs} />
 
           {/* ── Reset ────────────────────────────────────────────────────────── */}
           <div className="flex justify-end">

@@ -148,12 +148,12 @@ weightedAdditions  = Σ over the member's sampled commits of
 effectiveAdditions = weightedAdditions × (1 − 0.5 × selfChurnRatio)
 ```
 
-- **Each added line is worth its line-type weight** (`LINE_TYPE_WEIGHTS`: code 1.0, comment 0.25, blank 0; `+` lines of the patch) times its file-type weight (`FILE_WEIGHTS`: source 1.0, test 0.8, style 0.7, docs 0.6, other 0.5, config 0.3, generated 0) times the multiplier of the commit it was in (`COMMIT_IMPACT`: structural 1.5, functional 1.0, cosmetic 0.5, trivial 0.2), and the total is discounted by up to 50% for lines the member later deleted themselves.
+- **Each added line is worth its line-structure weight** (rules v5, `LINE_STRUCTURE_WEIGHTS`: definition 2.0, control flow and return 1.5, literal assignment 0.8, import and comment 0.3, other code 1.0, blank 0; `+` lines of the patch; comments and imports capped at 30% of a commit, a member's day capped at 600 lines in full then ×0.10) times its file-type weight (`FILE_WEIGHTS`: source 1.0, test 0.8, style 0.7, docs 0.6, other 0.5, config 0.3, generated 0) times the multiplier of the commit it was in (`COMMIT_IMPACT`: structural 1.5, functional 1.0, cosmetic 0.5, trivial 0.2), and the total is discounted by up to 50% for lines the member later deleted themselves.
 - Lines come from the diff patches of the newest 100 authored, non-merge commits per member. A file whose patch GitHub omits adds nothing.
 - `analyze.ts` always supplies `weightedAdditions`, so the fallback in `scoring.ts` never fires in a real run.
 - `meaningfulLines = codeLinesAdded + 0.25 × commentLinesAdded` (blank lines 0, the same constants) is shown in the member details and is the fallback when `weightedAdditions` is absent (tests); real runs get the same weighting inside `weightedAdditions`. Before scoring rules version 2 (`SCORING_RULES_VERSION`) every added line counted equally; older reports are shown as outdated until re-analyzed. See `ux-audit/LINES_WEIGHTING_CHECK.md` (historical).
 
-**Why:** Raw additions + deletions (churn) counted generated and config files equally with source. File-type weights, commit impact and the self-churn discount make the line signal reflect the weight of the work. Comment lines count a quarter and blank lines nothing, because they carry little of the work.
+**Why:** Raw additions + deletions (churn) counted generated and config files equally with source. File-type weights, commit impact and the self-churn discount make the line signal reflect the weight of the work. Comment and import lines count 0.3 (capped) and blank lines nothing, because they carry little of the work.
 
 ### Contribution Score
 

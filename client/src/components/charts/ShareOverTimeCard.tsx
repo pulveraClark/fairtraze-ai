@@ -18,6 +18,8 @@ const MIN_POINTS = 2;
 export const SHARE_TREND_HINT =
   "The trend line is not available yet. It appears after analyses on 2 different days (shown by day) and later by week. Press 'Re-analyze now' tomorrow, or wait for the hourly update.";
 export const NO_CURRENT_SHARE = "Fills in after the next analysis under the current rules.";
+/** Shown only when the server left older runs out of the series (a plain yes/no; nothing else about them). */
+export const OLDER_RULES_HIDDEN_NOTE = "Earlier points used older scoring rules and are not shown.";
 
 /** By day when there are 2+ different days but fewer than 2 different weeks; otherwise by week. */
 export function pickUnit(data: Pick<ChartDataDto, "history" | "weekHistory">): "week" | "day" {
@@ -33,6 +35,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   const points = unit === "week" ? data.weekHistory : data.history;
   const bands = useMemo(() => stackBands(data, points), [data, points]);
   const n = data.members.length;
+  const note = data.olderRulesHidden ? OLDER_RULES_HIDDEN_NOTE : null;
   // Colour follows the member's slot from the server (join order), never the order the chart lists them in.
   const slots = useMemo(() => new Map(data.members.map((m, k) => [m.userId, m.colorIndex ?? k])), [data.members]);
   const colorOf = (userId: number) => toneForSlot(slots.get(userId) ?? 0).fill;
@@ -58,7 +61,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
       rows: slices.map((x) => [x.label, `${x.value.toFixed(1)}%`]),
     };
     return (
-      <ChartCard title={title} help={help} table={donutTable}>
+      <ChartCard title={title} help={help} table={donutTable} note={note}>
         <p className="mb-2 text-sm font-medium text-slate-900">Current share</p>
         <Donut
           slices={slices}
@@ -79,7 +82,7 @@ export function ShareOverTimeCard({ data, title, help }: { data: ChartDataDto; t
   };
 
   return (
-    <ChartCard title={title} help={help} empty={empty} sample="area" table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
+    <ChartCard title={title} help={help} empty={empty} sample="area" table={table} note={note} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${bands.map((b) => `${b.name} ${b.latest === null ? "no share" : `${b.latest.toFixed(1)} percent`}`).join(", ")} at the latest analysis`}>
         <g className="ft-area-reveal">

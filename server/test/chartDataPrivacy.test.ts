@@ -72,7 +72,7 @@ describe("GET /api/groups/:id/chart-data", () => {
       const text = JSON.stringify(res.body);
       expect(text).not.toMatch(/gini|0\.3137|moderate risk|healthy|worth a look|free-rider|overload|commits|additions/i);
       expect(Object.keys(res.body).sort()).toEqual(
-        ["activity", "analyzedAt", "equalSharePct", "history", "members", "rulesOutdated", "sourceType", "weekHistory"],
+        ["activity", "analyzedAt", "equalSharePct", "history", "members", "olderRulesHidden", "rulesOutdated", "sourceType", "weekHistory"],
       );
     }
   });
@@ -179,7 +179,7 @@ describe("GET /api/groups/:id/chart-data/me", () => {
     expect(res.status).toBe(200);
 
     // The exact key set (top level and nested): adding any key makes this fail.
-    expect(Object.keys(res.body).sort()).toEqual(["analyzedAt", "commitMix", "equalSharePct", "history", "rulesOutdated", "sourceType", "split", "weekHistory"]);
+    expect(Object.keys(res.body).sort()).toEqual(["analyzedAt", "commitMix", "equalSharePct", "history", "olderRulesHidden", "rulesOutdated", "sourceType", "split", "weekHistory"]);
     expect(Object.keys(res.body.split).sort()).toEqual(["combinedPct", "docsPct", "githubPct", "weightDocsPct", "weightGithubPct"]);
     expect(Object.keys(res.body.commitMix).sort()).toEqual(["cosmetic", "functional", "structural", "trivial"]);
     for (const p of [...res.body.history, ...res.body.weekHistory]) expect(Object.keys(p).sort()).toEqual(["at", "day", "sharePct"]);
@@ -262,6 +262,6 @@ describe("GET /api/groups/:id/chart-data/me", () => {
     expect((await get(s, s.member)).status).toBe(403);
     const res = await get(s, s.leader);
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body).sort()).toEqual(["activity", "analyzedAt", "equalSharePct", "history", "members", "rulesOutdated", "sourceType", "weekHistory"]);
+    expect(Object.keys(res.body).sort()).toEqual(["activity", "analyzedAt", "equalSharePct", "history", "members", "olderRulesHidden", "rulesOutdated", "sourceType", "weekHistory"]);
   });
 });

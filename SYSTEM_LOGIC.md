@@ -142,7 +142,7 @@ For each commit, for each file in the diff:
 2. Parse `file.patch`: collect `addedLines` (lines starting with `+`, not `++`) and count deleted lines (lines starting with `-`, not `--`)
 3. Accumulate `codeLinesAdded`, `commentLinesAdded`, `blankLinesAdded` via `classifyAddedLines()` (display counts; the per-file counts also drive the line-type weight below)
 4. Accumulate self-churn tracking (see §4.4)
-5. Accumulate `commitWeightedRaw += (code × 1.0 + comment × 0.25 + blank × 0) × fileWeight` (`LINE_TYPE_WEIGHTS`), then `weightedAdditions += commitWeightedRaw × COMMIT_IMPACT[class]` per commit
+5. Accumulate `commitWeightedRaw += structureWeightedLines × fileWeight` (rules v5 `LINE_STRUCTURE_WEIGHTS`: definition 2.0, control 1.5, literal 0.8, import/comment 0.3, other 1.0, empty 0; comment/import capped at 30% of a commit; day cap 600 lines, excess ×0.10), then `weightedAdditions += commitWeightedRaw × COMMIT_IMPACT[class]` per commit
 6. Track file-type breakdown counts
 
 After all files, classify the commit via `classifyCommit()` and apply:
@@ -350,7 +350,7 @@ For unknown extensions, no markers are defined — all non-blank lines count as 
 
 `meaningfulLines = codeLinesAdded + 0.25 × commentLinesAdded`
 
-Blank lines contribute zero to `meaningfulLines`, and 4 comment lines equal 1 code line **in that figure**. `meaningfulLines` is shown on the report and used by `scoring.ts` only as a fallback when `weightedAdditions` is absent. Real analyses apply the same line-type weights (code 1.0, comment 0.25, blank 0) inside `weightedAdditions`, together with file type and commit impact (sections 3.1 and 4.2-4.3).
+Blank lines contribute zero to `meaningfulLines`, and 4 comment lines equal 1 code line **in that figure**. `meaningfulLines` is shown on the report and used by `scoring.ts` only as a fallback when `weightedAdditions` is absent. Real analyses (rules v5) use the line-structure weights (import/comment 0.3, capped at 30% of a commit) inside `weightedAdditions`, together with file type and commit impact (sections 3.1 and 4.2-4.3).
 
 ### 4.5 Self-churn (`server/src/lib/github.ts`)
 

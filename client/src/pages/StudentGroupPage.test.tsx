@@ -113,6 +113,29 @@ describe("StudentGroupPage", () => {
     expect(screen.queryByRole("dialog", { name: "My charts" })).toBeNull();
   });
 
+  it("neither a member's page nor a leader's page shows the fixed counting rules (instructor-only)", () => {
+    const hidden = () => {
+      const text = document.body.textContent ?? "";
+      expect(text).not.toContain("How lines and text are counted");
+      expect(text).not.toContain("These rules are the same for every project");
+      expect(text).not.toContain("UnifIDE");
+      expect(text).not.toContain("Caps and limits are our own design");
+    };
+    window.history.pushState({}, "", REPORT);
+    renderPage();
+    hidden();
+    cleanup();
+    state.data = groupFixture({
+      membership: { role: "LEADER", functionalRoles: ["DEVELOPER"], joinedAt: "", roleSuggestion: null },
+      report: {
+        ...(groupFixture().report as object),
+        team: [{ userId: 1, name: "Ana Cruz", isLeader: true, functionalRoles: ["DEVELOPER"], hasAvatar: false, avatarUpdatedAt: null, contributionShare: 1, githubContributionShare: 1, documentContributionShare: 0, flags: [], tasks: { open: 0, done: 0 } }],
+      },
+    });
+    renderPage();
+    hidden();
+  });
+
   // LDR-05
   // INT-024
   it("Print evidence report is enabled for the leader when the group has an analysis", () => {

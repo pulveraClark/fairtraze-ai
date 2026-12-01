@@ -12,7 +12,9 @@ describe("howCounted", () => {
     expect(m.blocks[0].groups.map((g) => g.symbol)).toEqual(["✓", "↓", "✕"]);
     expect(m.blocks[0].groups.map((g) => g.tone)).toEqual(["full", "less", "none"]);
     expect(m.blocks[0].groups.every((g) => g.items.every((i) => !i.includes(". ")))).toBe(true);
-    expect(all(m)).toContain("Comment lines count 25% (1,200 lines)");
+    expect(all(m)).toContain("Comment and import lines count less (1,200 lines)");
+    expect(all(m)).toContain("Very large days and too many comment or import lines count less");
+    expect(all(m)).not.toMatch(/25%|30%|0\.3|0\.25/);
     expect(all(m)).toContain("by up to 50%");
     expect(all(m)).toContain("Blank lines (340 lines)");
     expect(all(m)).toContain("Auto-generated files (for example lock files)");

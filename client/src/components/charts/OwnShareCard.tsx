@@ -3,7 +3,7 @@ import type { MemberChartDataDto } from "@shared/chartData";
 import { ChartCard } from "./ChartCard";
 import { UnitToggle, unitEmptyText, type TimeUnit } from "./UnitToggle";
 import { CHART_SURFACE, EQUAL_LINE, MEMBER_TONES } from "../../lib/chartColors";
-import { SHARE_TREND_HINT, NO_CURRENT_SHARE } from "./ShareOverTimeCard";
+import { SHARE_TREND_HINT, NO_CURRENT_SHARE, OLDER_RULES_HIDDEN_NOTE } from "./ShareOverTimeCard";
 
 // "My share over time": the member's OWN share, one point per analysis run (the last run of each day or week),
 // so the right-hand end is the share the report already shows. The dashed line is an equal split. The SVG has no
@@ -32,13 +32,14 @@ export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; 
   const latest = points.length ? points[points.length - 1].sharePct : null;
   const label = (day: string) => (unit === "week" ? `Week of ${dayLabel(day)}` : dayLabel(day));
 
+  const note = data.olderRulesHidden ? OLDER_RULES_HIDDEN_NOTE : null;
   const noTrend = new Set(data.history.map((p) => p.day)).size < MIN_POINTS;
   const current = data.history.length ? data.history[data.history.length - 1].sharePct : null;
 
   if (noTrend) {
-    if (current === null) return <ChartCard title={title} help={help} empty={NO_CURRENT_SHARE} sample="line"><span /></ChartCard>;
+    if (current === null) return <ChartCard title={title} help={help} empty={NO_CURRENT_SHARE} sample="line" note={note}><span /></ChartCard>;
     return (
-      <ChartCard title={title} help={help} table={{ caption: `${title}: your current share (percent)`, columns: ["Your share", "Equal share"], rows: [[`${current.toFixed(1)}%`, `${data.equalSharePct.toFixed(1)}%`]] }}>
+      <ChartCard title={title} help={help} note={note} table={{ caption: `${title}: your current share (percent)`, columns: ["Your share", "Equal share"], rows: [[`${current.toFixed(1)}%`, `${data.equalSharePct.toFixed(1)}%`]] }}>
         <p className="text-base font-semibold text-slate-900" data-testid="own-current-share">Your current share: {Math.round(current * 10) / 10}%. Equal share: {Math.round(data.equalSharePct * 10) / 10}%.</p>
         <p className="mt-2 text-xs text-slate-700" data-testid="share-trend-hint">{SHARE_TREND_HINT}</p>
       </ChartCard>
@@ -56,7 +57,7 @@ export function OwnShareCard({ data, title, help }: { data: MemberChartDataDto; 
   };
 
   return (
-    <ChartCard title={title} help={help} empty={empty} sample="line" table={table} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
+    <ChartCard title={title} help={help} empty={empty} sample="line" table={table} note={note} controls={<UnitToggle unit={unit} onChange={setUnit} />}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-44 w-full rounded-lg" style={{ background: CHART_SURFACE }} role="img"
         aria-label={`${title}: ${latest === null ? "no share" : `${latest.toFixed(1)} percent`} at the latest analysis; an equal split is ${data.equalSharePct} percent`}>
         <g className="ft-area-reveal">

@@ -1,6 +1,5 @@
 // Display only: plain-words "how this was counted" text for one member. Every number comes from data the
 // report already stores; nothing here is read by scoring. Weights quoted here come from the shared constants.
-import { LINE_TYPE_WEIGHTS } from "@shared/lineClassifier";
 import { EDIT_TYPE_WEIGHT } from "@shared/editClassifier";
 
 export const OUTSIDE_WORK_LINE = "Work outside GitHub and FairTraze Docs is not counted.";
@@ -78,7 +77,8 @@ export function howCounted(input: HowCountedInput): HowCountedModel {
       groups: [
         group("full", ["Code lines at full weight", "Commits"]),
         group("less", [
-          `Comment lines count ${pct(LINE_TYPE_WEIGHTS.comment)}${count(input.github.commentLines, "lines")}`,
+          `Comment and import lines count less${count(input.github.commentLines, "lines")}`,
+          "Very large days and too many comment or import lines count less",
           "Test, style, docs and config files count less than source files",
           `Lines ${who} later deleted ${self} lower the total, by up to ${pct(0.5)}`,
         ]),
@@ -102,6 +102,7 @@ export function howCounted(input: HowCountedInput): HowCountedModel {
           `Small wording and spacing edits count about ${pct(EDIT_TYPE_WEIGHT.formatting)}`,
           `Tiny edits count about ${pct(EDIT_TYPE_WEIGHT.trivial)}`,
           `Text ${who} later deleted ${self}${about(deleted, "characters")}`,
+          "Repeated text and very large days count less",
           ...(positive(d.importedChars) ? ["Text imported from a Word file is counted by an estimate"] : []),
           // Same sentence for every member and without any size rule: students never see thresholds.
           "Images count a little, up to a limit your instructor sets",

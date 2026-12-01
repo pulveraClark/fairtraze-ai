@@ -32,6 +32,8 @@ export interface ChartDataDto {
   analyzedAt: string | null;
   /** The latest analysis was scored with older rules than the current ones. */
   rulesOutdated: boolean;
+  /** True only when at least one older run was left out of `history` for its scoring rules. Absent otherwise. A plain yes/no. */
+  olderRulesHidden?: boolean;
   /** 100 / members, one decimal. */
   equalSharePct: number;
   /** Members of the latest analysis. */
@@ -60,6 +62,8 @@ export interface MemberChartDataDto {
   sourceType: "GITHUB" | "EDITOR" | "COMBINED";
   analyzedAt: string | null;
   rulesOutdated: boolean;
+  /** Same yes/no as on ChartDataDto. Absent when nothing was left out. */
+  olderRulesHidden?: boolean;
   /** 100 / members, one decimal. */
   equalSharePct: number;
   /** Own share per run, oldest first, newest 60 days, current scoring rules only. */
