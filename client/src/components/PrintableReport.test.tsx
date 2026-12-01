@@ -92,10 +92,14 @@ describe("instructor export (same sheet as the student report)", () => {
   it("renders all 15 members of a large group", () => {
     const members = Array.from({ length: 15 }, (_, i) => member(`Member ${String.fromCharCode(65 + i)}`, [], 1 / 15));
     render(<PrintableReport stored={stored({}, members)} meta={META} />);
-    const rows = within(screen.getAllByRole("table")[2]).getAllByRole("row");
-    expect(rows).toHaveLength(16);
-    for (let i = 0; i < 15; i++) expect(screen.getByText(`Member ${String.fromCharCode(65 + i)}`)).toBeTruthy();
-    expect(screen.getByText("Page 1 of 1")).toBeTruthy();
+    const table = within(screen.getAllByRole("table")[2]);
+    expect(table.getAllByRole("row")).toHaveLength(16);
+    // The GitHub vs Documents figure also lists each name, so look inside the members table only.
+    for (let i = 0; i < 15; i++) expect(table.getByText(`Member ${String.fromCharCode(65 + i)}`)).toBeTruthy();
+    // With the GitHub vs Documents figure, a sheet of more than 11 members flows onto a second page, so the footer
+    // says "Page 1" and never claims "of 1" (see pageLabel in lib/evidenceLayout.ts).
+    expect(screen.getByText("Page 1")).toBeTruthy();
+    expect(screen.queryByText("Page 1 of 1")).toBeNull();
   });
 
   it("carries Letter, margin 0 (no browser header or footer) and sets a short print title", () => {
@@ -142,6 +146,9 @@ describe("bulk export", () => {
     const big = Array.from({ length: 20 }, (_, i) => member(`Person ${i}`, [], 0.05));
     render(<PrintableReportBundle items={[items[0], { projectId: 9, stored: stored({}, big), meta: META }]} />);
     expect(screen.queryByText(/^Page \d/)).toBeNull();
-    expect(screen.getByText("Person 19")).toBeTruthy();
+    // The figure lists the names again; every name must be in the members table of the large group.
+    const bigTable = screen.getAllByRole("table").find((t) => within(t).queryAllByRole("row").length === 21);
+    expect(bigTable).toBeTruthy();
+    for (let i = 0; i < 20; i++) expect(within(bigTable!).getByText(`Person ${i}`)).toBeTruthy();
   });
 });
