@@ -6,12 +6,31 @@ import { requireAuth } from "../middleware/auth.js";
 import { notify, activeAdminIds } from "../lib/notify.js";
 import { LATEST_REPORT_ORDER } from "../lib/latestReport.js";
 import { evennessOf } from "../lib/studentEvenness.js";
+import { hasReducedRate } from "@shared/reducedRate.js";
 
 // Data-subject rights under RA 10173: consent record, export (access/portability) and the
 // erasure request. Erasure itself is performed by an admin (admin.ts) via lib/anonymizeUser.ts.
 export const privacyRouter = Router();
 
-const consentSchema = z.object({ version: z.string().min(1) });
+/**
+ * Rules v5: the export shows the caller's own stored row, but a reduced-rate record (amounts and reasons) is
+ * replaced by the same yes/no the student screen shows: `reducedNote: true`, key absent when there is none.
+ * Removed from the row itself and from the nested GitHub/Docs parts of a Combined row.
+ */
+function withoutReducedRate(member: Record<string, unknown>): Record<string, unknown> {
+  const note = hasReducedRate(member);
+  const { reducedRate: _own, ...rest } = member;
+  for (const key of ["github", "document"] as const) {
+    const part = rest[key];
+    if (part && typeof part === "object") {
+      const { reducedRate: _nested, ...partRest } = part as Record<string, unknown>;
+      rest[key] = partRest;
+    }
+  }
+  return note ? { ...rest, reducedNote: true } : rest;
+}
+
+const consentSchema =z.object({ version: z.string().min(1) });
 const deletionSchema = z.object({ reason: z.string().trim().max(1000).optional() });
 
 // POST /api/privacy/consent — record acceptance of the CURRENT notice version.
@@ -169,9 +188,10 @@ privacyRouter.get("/api/privacy/export", requireAuth, async (req, res) => {
     if (latest?.content) {
       try {
         const stored = JSON.parse(latest.content) as { report?: { members?: Array<Record<string, unknown>> } };
-        myEntry = (stored.report?.members ?? []).find((mem) =>
+        const mine = (stored.report?.members ?? []).find((mem) =>
           mem.userId === userId || (myLogin && mem.githubUsername === myLogin),
-        ) ?? null;
+        );
+        myEntry = mine ? withoutReducedRate(mine) : null;
       } catch { /* malformed stored report: omit */ }
     }
     return {

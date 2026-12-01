@@ -64,6 +64,52 @@ describe("GET /api/privacy/export", () => {
     }
   });
 
+  it("shows reduced-rate as yes/no only: reducedNote true, no reducedRate, amounts or reasons; absent when none", async () => {
+    const { user: instructor } = await createUser({ systemRole: "INSTRUCTOR" });
+    const cs = await createClassSection(instructor.id);
+    const asgn = await createAssignment(cs.id, { sourceType: "COMBINED" });
+    const project = await createProject({ assignmentId: asgn.id });
+    const { user: me } = await createUser({ systemRole: "STUDENT", name: "Maria Santos", email: "maria3@uclm.edu.ph" });
+    const { user: other } = await createUser({ systemRole: "STUDENT", name: "Pedro Reyes", email: "pedro3@uclm.edu.ph" });
+    await createMembership(me.id, project.id, "LEADER");
+    await createMembership(other.id, project.id);
+    const rr = (n: number) => ({ docsChars: n, reasons: ["day-cap", "large-insert", "repeated-text"] });
+    await prisma.report.create({
+      data: {
+        projectId: project.id,
+        content: JSON.stringify({
+          report: {
+            memberCount: 2,
+            members: [
+              { studentName: "Maria Santos", userId: me.id, githubUsername: "", contributionShare: 0.6, flags: [], document: { reducedRate: rr(7654321), sessionCount: 3 } },
+              { studentName: "Pedro Reyes", userId: other.id, githubUsername: "", contributionShare: 0.4, flags: [], reducedRate: rr(1234567) },
+            ],
+          },
+        }),
+      },
+    });
+
+    const res = await request(app).get("/api/privacy/export").set("Authorization", authHeaderFor(me));
+    expect(res.status).toBe(200);
+    const mine = JSON.parse(res.text).groups[0].latestReport.myContribution;
+    expect(mine.reducedNote).toBe(true);
+    expect(mine.document.sessionCount).toBe(3);
+    expect(res.text).not.toMatch(/reducedRate|docsChars|githubWeightedLines|day-cap|comment-cap|large-insert|repeated-text|7654321|1234567|Pedro/);
+
+    // No reduced-rate part: the key is absent, not false.
+    await prisma.report.deleteMany({ where: { projectId: project.id } });
+    await prisma.report.create({
+      data: {
+        projectId: project.id,
+        content: JSON.stringify({
+          report: { memberCount: 1, members: [{ studentName: "Maria Santos", userId: me.id, githubUsername: "", contributionShare: 1, flags: [] }] },
+        }),
+      },
+    });
+    const res2 = await request(app).get("/api/privacy/export").set("Authorization", authHeaderFor(me));
+    expect(JSON.parse(res2.text).groups[0].latestReport.myContribution).not.toHaveProperty("reducedNote");
+  });
+
   it("exports when the instructor opened the caller's own note (seenAt)", async () => {
     const { user: instructor } = await createUser({ systemRole: "INSTRUCTOR" });
     const cs = await createClassSection(instructor.id);
