@@ -4,7 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireRole } from "../middleware/auth.js";
 import { LATEST_REPORT_ORDER } from "../lib/latestReport.js";
 import { currentPeopleFrom } from "../lib/currentNames.js";
-import { buildChartData, buildMemberChartData } from "../lib/chartData.js";
+import { buildChartData, buildMemberChartData, buildQualityData } from "../lib/chartData.js";
 
 export const chartDataRouter = Router();
 
@@ -64,6 +64,51 @@ chartDataRouter.get(
     });
 
     res.json(buildChartData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships)));
+  },
+);
+
+// GET /api/groups/:id/chart-data/quality
+// "Quality signals": OWNING INSTRUCTOR only (a leader, member, admin or another instructor gets 403).
+// Separate from the leader/instructor DTO above on purpose. Display only, never scoring.
+chartDataRouter.get(
+  "/api/groups/:id/chart-data/quality",
+  ...requireRole("INSTRUCTOR"),
+  async (req, res) => {
+    const idResult = z.coerce.number().int().positive().safeParse(req.params.id);
+    if (!idResult.success) {
+      res.status(400).json({ error: "Invalid group id" });
+      return;
+    }
+    const projectId = idResult.data;
+    const userId = req.user!.sub;
+
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        assignment: { select: { sourceType: true, classSection: { select: { instructorId: true } } } },
+        groupMemberships: {
+          select: { userId: true, user: { select: { name: true, githubUsername: true, deletedAt: true } } },
+        },
+      },
+    });
+    if (!project) {
+      res.status(404).json({ error: "Group not found." });
+      return;
+    }
+    if (project.assignment?.classSection.instructorId !== userId) {
+      res.status(403).json({ error: "Only your instructor can open quality signals." });
+      return;
+    }
+
+    const runs = await prisma.report.findMany({
+      where: { projectId },
+      orderBy: [...LATEST_REPORT_ORDER],
+      take: 1,
+      select: { generatedAt: true, content: true },
+    });
+
+    res.json(buildQualityData(runs, project.assignment.sourceType, currentPeopleFrom(project.groupMemberships)));
   },
 );
 

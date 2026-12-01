@@ -1,6 +1,8 @@
 import { analysisDayOf } from "@shared/analysisDay.js";
 import { SCORING_RULES_VERSION, isRulesOutdated } from "@shared/scoringRules.js";
 import { CHART_HISTORY_MAX_POINTS, type ChartDataDto, type DayActivity, type MemberChartDataDto, type MemberDayActivity, type OwnSharePoint, type ShareHistoryPoint } from "@shared/chartData.js";
+import { kindOfWork, testLineSharePct } from "@shared/qualitySignals.js";
+import type { QualityDataDto, QualityMemberSignals } from "@shared/chartData.js";
 import type { AnyScoredMember, TeamReport } from "@shared/types.js";
 import { resolveUserId, withCurrentNames, type CurrentPerson } from "./currentNames.js";
 
@@ -118,6 +120,40 @@ function cleanMix(v: unknown): MemberChartDataDto["commitMix"] {
   const [structural, functional, cosmetic, trivial] = [num(o.structural), num(o.functional), num(o.cosmetic), num(o.trivial)];
   if (structural === null || functional === null || cosmetic === null || trivial === null) return null;
   return { structural, functional, cosmetic, trivial };
+}
+
+/**
+ * "Quality signals" for the owning instructor. Field by field from the latest stored analysis; nothing
+ * recomputed, nothing written, no share/flag/Gini/health/AI field can pass. Display only.
+ */
+export function buildQualityData(
+  runs: StoredRun[],
+  sourceType: ChartDataDto["sourceType"],
+  people: ReadonlyMap<number, CurrentPerson>,
+): QualityDataDto {
+  const latest = [...runs].sort((a, b) => b.generatedAt.getTime() - a.generatedAt.getTime())[0];
+  const stored = latest ? parse(latest.content) : null;
+  const members: QualityMemberSignals[] = [];
+  if (stored?.report && sourceType !== "EDITOR") {
+    for (const m of withCurrentNames(stored.report, people).members) {
+      const id = resolveUserId(m as { userId?: number; githubUsername?: string }, people);
+      if (id === null) continue;
+      const r = m as unknown as Record<string, unknown>;
+      const github = r.github && typeof r.github === "object" ? (r.github as Record<string, unknown>) : r;
+      const impactMix = cleanMix(github.commitImpactBreakdown);
+      const ft = github.fileTypeBreakdown && typeof github.fileTypeBreakdown === "object" ? (github.fileTypeBreakdown as Record<string, unknown>) : null;
+      const lines = ft
+        ? { source: num(ft.source) ?? 0, test: num(ft.test) ?? 0, docs: num(ft.docs) ?? 0, style: num(ft.style) ?? 0, config: num(ft.config) ?? 0, other: num(ft.other) ?? 0 }
+        : null;
+      members.push({ userId: id, name: m.studentName, testLineSharePct: testLineSharePct(lines), impactMix, kind: kindOfWork(impactMix) });
+    }
+  }
+  return {
+    sourceType,
+    analyzedAt: latest ? latest.generatedAt.toISOString() : null,
+    noTestFiles: !members.some((x) => (x.testLineSharePct ?? 0) > 0),
+    members,
+  };
 }
 
 /**

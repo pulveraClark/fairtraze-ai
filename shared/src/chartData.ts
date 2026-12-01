@@ -70,5 +70,28 @@ export interface MemberChartDataDto {
   commitMix: { structural: number; functional: number; cosmetic: number; trivial: number } | null;
 }
 
+/**
+ * Shape of GET /api/groups/:id/chart-data/quality ("Quality signals", owning instructor ONLY). A WHITELIST:
+ * signals about the KIND of work, never scores. No shares, flags, Gini, bands, team health or AI text.
+ */
+export interface QualityMemberSignals {
+  userId: number;
+  name: string;
+  /** Percent (one decimal) of the member's counted lines that are in test files; null = no data. */
+  testLineSharePct: number | null;
+  /** Newest-100-commit type counts; null when the stored report has none. */
+  impactMix: { structural: number; functional: number; cosmetic: number; trivial: number } | null;
+  kind: "substantial" | "small" | "mixed" | "not-enough";
+}
+
+export interface QualityDataDto {
+  sourceType: "GITHUB" | "EDITOR" | "COMBINED";
+  analyzedAt: string | null;
+  /** True when no member has any counted test line (the card shows one line instead of a column). */
+  noTestFiles: boolean;
+  /** Empty for EDITOR-only groups. */
+  members: QualityMemberSignals[];
+}
+
 /** Most points a series holds. */
 export const CHART_HISTORY_MAX_POINTS = 60;
