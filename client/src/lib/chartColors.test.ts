@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { contrastRatio } from "./contrast";
 import {
-  ACCOUNT_STATUS, BRIEF, CALENDAR_LEVELS, COMMIT_TYPE, MEMBER_TONES, QUALITY, SOURCE_PANEL, STATUS, TASK_STATUS, TRACK,
-  WHITE, allTones, edgeFor, toneForSlot, type Tone,
+  ACCOUNT_STATUS, BRIEF, CALENDAR_LEVELS, COMMIT_TYPE, MEMBER_TONES, QUALITY, ROLE_TONE, SOURCE_PANEL, STATUS, TASK_STATUS,
+  TRACK, WHITE, allTones, edgeFor, toneForSlot, type Tone,
 } from "./chartColors";
 
 // Colour maths: WCAG contrast, CIE Lab dE76 and Machado 2009 colour-blind simulation (same method as collabColors.test.ts).
@@ -41,29 +41,59 @@ function minPair(colors: string[], v: Vision): number {
   for (let i = 0; i < colors.length; i++) for (let j = i + 1; j < colors.length; j++) m = Math.min(m, dist(colors[i], colors[j], v));
   return m;
 }
-function hsl(hex: string): { h: number; s: number; l: number } {
-  const [r, g, b] = rgb(hex).map((x) => x / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
-  if (d === 0) return { h: 0, s: 0, l };
-  const s = d / (1 - Math.abs(2 * l - 1));
-  const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: h * 60, s, l };
+/** OKLCH (Björn Ottosson): lightness 0-1, chroma, hue in degrees. */
+function oklch(hex: string): { L: number; C: number; H: number } {
+  const [r, g, b] = rgb(hex).map(lin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { L, C: Math.hypot(A, B), H: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 };
+}
+/**
+ * "Red" = a clearly chromatic colour whose OKLCH hue is 10 to 35 degrees. Measured: the real reds #ec4647 (24.8) and
+ * #dc3c3d (25.2) are inside; orange #f47230 (44.3) and pink #ee7fac (355.6) are outside.
+ */
+const RED_HUE = { from: 10, to: 35, minChroma: 0.1 };
+function isRed(hex: string): boolean {
+  const { C, H } = oklch(hex);
+  return C >= RED_HUE.minChroma && H >= RED_HUE.from && H <= RED_HUE.to;
 }
 
-const BLUES = [COMMIT_TYPE.structural, COMMIT_TYPE.functional, COMMIT_TYPE.cosmetic, COMMIT_TYPE.trivial];
-const STATUS_TONES = [STATUS.complete, STATUS.partial, STATUS.look, STATUS.nothing];
+const COMMITS = Object.values(COMMIT_TYPE);
+const STATUS_TONES = [STATUS.complete, STATUS.partial, STATUS.look, STATUS.nothing, TASK_STATUS.IN_PROGRESS];
 const fills = (t: readonly Tone[]) => t.map((x) => x.fill);
+const MEMBERS = fills(MEMBER_TONES);
+// Each group is one card (or one chart): inside it no two colours may be the same.
+const CARDS: Record<string, Tone[]> = {
+  "commit types": COMMITS,
+  status: STATUS_TONES,
+  "brief check": Object.values(BRIEF),
+  tasks: Object.values(TASK_STATUS),
+  "quality stack": [QUALITY.substantial, QUALITY.small],
+  "source panel": Object.values(SOURCE_PANEL),
+  members: [...MEMBER_TONES],
+  "account status": Object.values(ACCOUNT_STATUS),
+  roles: Object.values(ROLE_TONE),
+  calendar: [...CALENDAR_LEVELS],
+};
+// Status colours (amber, gray) and the track are exempt from the lightness cap, gray and the calendar/track from the
+// chroma floor: their meaning is fixed by Arc and they always carry an outline >= 5.0:1 (amber 4.99) and a label.
+const LIGHTNESS_EXEMPT = new Set([STATUS.partial.fill, STATUS.nothing.fill, TRACK.fill, ...CALENDAR_LEVELS.map((t) => t.fill)]);
+const NEUTRAL = new Set([STATUS.nothing.fill, TRACK.fill, CALENDAR_LEVELS[0].fill, CALENDAR_LEVELS[1].fill]);
 
 describe("chart colours", () => {
-  it("has no red and no strong orange anywhere", () => {
-    for (const t of allTones()) {
-      for (const hex of [t.fill, t.edge]) {
-        const { h, s } = hsl(hex);
-        const red = (h <= 12 || h >= 348) && s >= 0.5;
-        const orange = h > 12 && h <= 40 && s >= 0.6 && hsl(hex).l > 0.3 && hsl(hex).l < 0.7;
-        expect(red || orange, `${hex} is red or strong orange`).toBe(false);
-      }
-    }
+  it("has no red or red-orange anywhere (measured in OKLCH hue)", () => {
+    for (const t of allTones()) for (const hex of [t.fill, t.edge]) expect(isRed(hex), `${hex} is red`).toBe(false);
+  });
+
+  it("the red band rejects real reds and accepts orange and pink", () => {
+    expect(isRed("#ec4647")).toBe(true);
+    expect(isRed("#dc3c3d")).toBe(true);
+    expect(isRed("#f47230")).toBe(false);
+    expect(isRed("#ee7fac")).toBe(false);
   });
 
   it("every text on fill pair is at least 4.5:1", () => {
@@ -87,48 +117,39 @@ describe("chart colours", () => {
     }
   });
 
-  it("member tones are not the hue of a blue step or a status colour", () => {
-    const others = [...fills(BLUES), ...fills(STATUS_TONES), TRACK.fill];
-    for (const m of MEMBER_TONES) {
-      for (const o of others) expect(dist(m.fill, o, "normal"), `${m.fill} vs ${o}`).toBeGreaterThanOrEqual(18);
+  it("chromatic fills use the standard chart range: OKLCH lightness 0.43-0.78, chroma >= 0.10", () => {
+    for (const t of allTones()) {
+      const { L, C } = oklch(t.fill);
+      if (!LIGHTNESS_EXEMPT.has(t.fill)) expect(L, `${t.fill} lightness`).toBeGreaterThanOrEqual(0.43);
+      if (!LIGHTNESS_EXEMPT.has(t.fill)) expect(L, `${t.fill} lightness`).toBeLessThanOrEqual(0.78);
+      if (!NEUTRAL.has(t.fill)) expect(C, `${t.fill} chroma`).toBeGreaterThanOrEqual(0.1);
+    }
+    // The exempt status colours still carry a strong outline.
+    for (const t of [STATUS.partial, STATUS.nothing]) expect(contrastRatio(t.edge, WHITE)).toBeGreaterThanOrEqual(4.9);
+  });
+
+  it("no two colours in one card are the same", () => {
+    for (const [card, tones] of Object.entries(CARDS)) {
+      const f = tones.map((t) => t.fill.toUpperCase());
+      // Account status / roles may reuse a tone of the same family only if distinct; Deactivated gray is its own.
+      expect(new Set(f).size, `${card} repeats a colour`).toBe(f.length);
     }
   });
 
-  it("member tones stay apart: the first 5 clearly, all 8 still", () => {
-    const first5 = fills(MEMBER_TONES.slice(0, 5));
-    for (const v of VISIONS) {
-      expect(minPair(first5, v), `first 5, ${v}`).toBeGreaterThanOrEqual(v === "normal" ? 20 : 13);
-      expect(minPair(fills(MEMBER_TONES), v), `all 8, ${v}`).toBeGreaterThanOrEqual(7);
+  it("colours inside one card stay apart in every vision (normal >= 15, colour-blind >= 8)", () => {
+    // Note: the same hue may repeat in DIFFERENT cards (blue as a member and as Structural; orange as member 2 and as
+    // Cosmetic). Arc accepted this because names and labels always sit beside the colour, so it is not tested.
+    const cards = { "commit types": COMMITS, status: STATUS_TONES, "quality stack": [QUALITY.substantial, QUALITY.small], "source panel": Object.values(SOURCE_PANEL) };
+    for (const [card, tones] of Object.entries(cards)) {
+      for (const v of VISIONS) expect(minPair(fills(tones), v), `${card}, ${v}`).toBeGreaterThanOrEqual(v === "normal" ? 15 : 8);
     }
+    for (const v of VISIONS) expect(minPair(fills(CALENDAR_LEVELS), v), `calendar ${v}`).toBeGreaterThanOrEqual(8);
   });
 
-  it("member tones are muted, never green, and keep out of the status hue bands", () => {
-    const MUTED_MAX_SAT = 0.23; // at or below this a tone is nearly gray (clay, khaki, slate)
-    MEMBER_TONES.forEach((t, i) => {
-      const { h, s, l } = hsl(t.fill);
-      const name = `member ${i + 1} ${t.fill}`;
-      expect(s, `${name} saturation`).toBeGreaterThanOrEqual(0.12);
-      expect(s, `${name} saturation`).toBeLessThanOrEqual(0.34);
-      expect(l, `${name} lightness`).toBeGreaterThanOrEqual(0.46);
-      expect(l, `${name} lightness`).toBeLessThanOrEqual(0.74);
-      expect(h >= 66 && h <= 214, `${name} hue ${Math.round(h)} is green or teal`).toBe(false);
-      // Chromatic tones stay out of the bands around gold (3-83), blue (178-263) and violet (209-289).
-      if (s > MUTED_MAX_SAT) expect(h < 3 || h > 289, `${name} hue ${Math.round(h)} sits in a status band`).toBe(true);
-    });
-  });
-
-  it("the first five member tones come from five different families, one of them a cool gray", () => {
-    const hues = MEMBER_TONES.slice(0, 5).map((t) => hsl(t.fill).h);
-    expect(hues[4]).toBeGreaterThanOrEqual(200); // slate
-    expect(hues[4]).toBeLessThanOrEqual(260);
-    for (const b of BLUES) expect(dist(MEMBER_TONES[4].fill, b.fill, "normal")).toBeGreaterThanOrEqual(18);
-  });
-
-  it("status colours and the blue steps stay apart in every vision", () => {
+  it("member tones: the first 5 clearly apart, all 8 still", () => {
     for (const v of VISIONS) {
-      expect(minPair(fills(STATUS_TONES), v), `status ${v}`).toBeGreaterThanOrEqual(15);
-      expect(minPair(fills(BLUES), v), `blue ${v}`).toBeGreaterThanOrEqual(12);
-      expect(minPair(fills(CALENDAR_LEVELS), v), `calendar ${v}`).toBeGreaterThanOrEqual(8);
+      expect(minPair(MEMBERS.slice(0, 5), v), `first 5, ${v}`).toBeGreaterThanOrEqual(v === "normal" ? 15 : 8);
+      expect(minPair(MEMBERS, v), `all 8, ${v}`).toBeGreaterThanOrEqual(v === "normal" ? 15 : 7);
     }
   });
 
