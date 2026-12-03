@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeAll } from "vitest";
 
 // The global setupFile (test/setupEnv.ts) mocks this whole module for every other test
 // file, since real GitHub calls must never happen from the test suite. This file is the
@@ -311,5 +311,234 @@ describe("fetchRepoStats merge-commit exclusion", () => {
     expect(member.commits).toBe(1);
     expect(diffCalls).toEqual(["n1"]);
     expect(sum(member.commitImpactBreakdown)).toBe(1);
+  });
+});
+
+// ── Rules v6: large newly added files that GitHub sends without a patch ─────────
+// The stub answers the commit route, the git-blob route and full next-page URLs (commits with 300+ files).
+import { largeFileTiming, newLargeFileBudget, LARGE_FILE_READS_PER_RUN } from "./github.js";
+
+interface BigFile extends FakeFile { sha?: string }
+type BlobAnswer = { text: string; size?: number } | { error: number } | { raw: Buffer };
+
+function stubLarge(filesBySha: Record<string, BigFile[]>, blobs: Record<string, BlobAnswer | BlobAnswer[]>, pages: Record<string, { files: BigFile[]; next?: string }> = {}) {
+  const commitCalls: string[] = [];
+  const blobCalls: string[] = [];
+  const pageCalls: string[] = [];
+  const blobAttempts = new Map<string, number>();
+  const request = vi.fn(async (route: string, params: { ref?: string; file_sha?: string } = {}) => {
+    if (route.includes("/git/blobs/")) {
+      const sha = params.file_sha!;
+      blobCalls.push(sha);
+      const n = blobAttempts.get(sha) ?? 0;
+      blobAttempts.set(sha, n + 1);
+      const spec = blobs[sha];
+      const a = Array.isArray(spec) ? spec[Math.min(n, spec.length - 1)] : spec;
+      if (!a) throw Object.assign(new Error("Not Found"), { status: 404 });
+      if ("error" in a) throw Object.assign(new Error("boom"), { status: a.error });
+      const bytes = "raw" in a ? a.raw : Buffer.from(a.text, "utf8");
+      return { data: { content: bytes.toString("base64"), encoding: "base64", size: "raw" in a ? bytes.length : (a.size ?? bytes.length) } };
+    }
+    if (route.startsWith("GET https://")) {
+      const url = route.slice(4);
+      pageCalls.push(url);
+      const p = pages[url]!;
+      return { data: { files: p.files }, headers: p.next ? { link: `<${p.next}>; rel="next", <x>; rel="last"` } : {} };
+    }
+    commitCalls.push(params.ref!);
+    const firstPage = pages[`first:${params.ref}`];
+    if (firstPage) return { data: { files: firstPage.files }, headers: firstPage.next ? { link: `<${firstPage.next}>; rel="next"` } : {} };
+    return { data: { files: filesBySha[params.ref!] ?? [] }, headers: {} };
+  });
+  return { octokit: { request } as unknown as Octokit, commitCalls, blobCalls, pageCalls };
+}
+
+const DAY = ["2026-11-02T01:00:00Z"];
+const repoName = (p: string) => `${p}-${Math.random().toString(36).slice(2)}`;
+const asPatch = (lines: string[]) => `@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join("\n")}`;
+const cacheRow = async (repo: string, sha: string) =>
+  prisma.cachedCommitDiff.findUnique({ where: { repo_sha: { repo: `acme/${repo}`.toLowerCase(), sha } } });
+
+const MIXED = ["export function build(a: number) {", "  if (a > 1) {", "    return a * 2;", "  }", "  const limit = 5;", "  doWork(a);", "  // explain this step", "", "}"];
+const bigLines = (n: number, pool = MIXED) => Array.from({ length: n }, (_, i) => pool[i % pool.length]);
+
+describe("rules v6: large newly added files with no patch", () => {
+  beforeAll(() => { largeFileTiming.retryDelayMs = 0; });
+
+  it("(a) a 5,000-line added file with no patch counts exactly like the same content sent as a patch", async () => {
+    const lines = bigLines(5000);
+    const withPatch = stubLarge({ c1: [{ filename: "src/big.ts", status: "added", additions: 5000, deletions: 0, patch: asPatch(lines) }] }, {});
+    const expected = await fetchCommitDiffs(withPatch.octokit, "acme", repoName("v6-patch"), ["c1"], prisma, DAY);
+
+    const noPatch = stubLarge({ c1: [{ filename: "src/big.ts", status: "added", additions: 5000, deletions: 0, sha: "b1" }] }, { b1: { text: lines.join("\n") + "\n" } });
+    const repo = repoName("v6-blob");
+    const got = await fetchCommitDiffs(noPatch.octokit, "acme", repo, ["c1"], prisma, DAY);
+    expect(noPatch.blobCalls).toEqual(["b1"]);
+    expect(expected.weightedAdditions).toBeGreaterThan(0);
+    expect(got).toEqual(expected);
+
+    // The text is cached gzipped: a second run reads nothing from GitHub and gives the same result.
+    const again = stubLarge({}, {});
+    expect(await fetchCommitDiffs(again.octokit, "acme", repo, ["c1"], prisma, DAY)).toEqual(expected);
+    expect(again.commitCalls).toEqual([]);
+    expect(again.blobCalls).toEqual([]);
+    const stored = JSON.parse((await cacheRow(repo, "c1"))!.files);
+    expect(Array.isArray(stored)).toBe(true);
+    expect(typeof stored[0].ftFull.gz).toBe("string");
+  });
+
+  it("(b) a padded file goes through the comment cap and the day cap, and the reduced-rate line can show", async () => {
+    const padded = [
+      ...Array.from({ length: 6000 }, () => "// explaining the obvious"),
+      ...Array.from({ length: 1500 }, () => "doWork();"),
+      ...Array.from({ length: 1000 }, () => ""),
+      ...Array.from({ length: 500 }, () => "}"),
+    ];
+    const withPatch = stubLarge({ c1: [{ filename: "src/pad.ts", status: "added", additions: padded.length, deletions: 0, patch: asPatch(padded) }] }, {});
+    const expected = await fetchCommitDiffs(withPatch.octokit, "acme", repoName("v6-pad-p"), ["c1"], prisma, DAY);
+    const noPatch = stubLarge({ c1: [{ filename: "src/pad.ts", status: "added", additions: padded.length, deletions: 0, sha: "bp" }] }, { bp: { text: padded.join("\n") } });
+    const got = await fetchCommitDiffs(noPatch.octokit, "acme", repoName("v6-pad"), ["c1"], prisma, DAY);
+    expect(got).toEqual(expected);
+    // 6000 x 0.3 + 1500 = 3300 raw; comment part 1800 > 30% (990) -> 2571; day cap 600 + 1971 x 0.1 = 797.1
+    expect(got.weightedAdditions).toBeCloseTo(797.1);
+    expect(got.blankLinesAdded).toBeGreaterThan(0);
+    expect(got.reducedRate).toBeDefined();
+    expect(got.reducedRate!.reasons).toEqual(expect.arrayContaining(["comment-cap", "day-cap"]));
+  });
+
+  it("(c) a lockfile and an image with no patch are never read and count 0", async () => {
+    const s = stubLarge({ c1: [
+      { filename: "package-lock.json", status: "added", additions: 9000, deletions: 0, sha: "lock" },
+      { filename: "assets/logo.png", status: "added", additions: 0, deletions: 0, sha: "png" },
+      { filename: "dist/app.js", status: "added", additions: 4000, deletions: 0, sha: "dist" },
+    ] }, { lock: { text: "x = 1" }, png: { text: "x = 1" }, dist: { text: "x = 1" } });
+    const r = await fetchCommitDiffs(s.octokit, "acme", repoName("v6-gen"), ["c1"], prisma, DAY);
+    expect(s.blobCalls).toEqual([]);
+    expect(r.weightedAdditions).toBe(0);
+    expect(r.codeLinesAdded + r.commentLinesAdded + r.blankLinesAdded).toBe(0);
+  });
+
+  it("(d) a modified file with no patch is not read and counts 0, as before", async () => {
+    const s = stubLarge({ c1: [{ filename: "src/huge.ts", status: "modified", additions: 4000, deletions: 10, sha: "m1" }] }, { m1: { text: "doWork();" } });
+    const r = await fetchCommitDiffs(s.octokit, "acme", repoName("v6-mod"), ["c1"], prisma, DAY);
+    expect(s.blobCalls).toEqual([]);
+    expect(r.weightedAdditions).toBe(0);
+  });
+
+  it("(e) a failed read is retried once, then counts 0; the run finishes and nothing is cached for it", async () => {
+    const files = { c1: [
+      { filename: "src/big.ts", status: "added", additions: 3, deletions: 0, sha: "bad" },
+      { filename: "src/ok.ts", status: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+doWork();" },
+    ] };
+    const repo = repoName("v6-fail");
+    const budget = newLargeFileBudget();
+    const s = stubLarge(files, { bad: { error: 500 } });
+    const r = await fetchCommitDiffs(s.octokit, "acme", repo, ["c1"], prisma, DAY, budget);
+    expect(s.blobCalls).toEqual(["bad", "bad"]);
+    expect(r.weightedAdditions).toBeCloseTo(1); // only the patched file
+    expect(budget.pending).toBe(1);
+    const stored = JSON.parse((await cacheRow(repo, "c1"))!.files);
+    expect(stored[0].ftFull).toBeUndefined();
+
+    // The next run tries again (the failure was not cached) and now counts the file.
+    const later = stubLarge({}, { bad: { text: "doWork();\ndoWork();\ndoWork();" } });
+    const r2 = await fetchCommitDiffs(later.octokit, "acme", repo, ["c1"], prisma, DAY);
+    expect(later.commitCalls).toEqual([]);
+    expect(later.blobCalls).toEqual(["bad"]);
+    expect(r2.weightedAdditions).toBeCloseTo(4);
+  });
+
+  it("(e2) a rate-limit answer stops further reads in this run, without a retry", async () => {
+    const budget = newLargeFileBudget();
+    const s = stubLarge({ c1: [
+      { filename: "a.ts", status: "added", additions: 1, deletions: 0, sha: "r1" },
+      { filename: "b.ts", status: "added", additions: 1, deletions: 0, sha: "r2" },
+    ] }, { r1: { error: 429 }, r2: { text: "doWork();" } });
+    await fetchCommitDiffs(s.octokit, "acme", repoName("v6-rl"), ["c1"], prisma, DAY, budget);
+    expect(s.blobCalls).toEqual(["r1"]);
+    expect(budget.pending).toBe(2);
+  });
+
+  it("(f) more than 30 eligible files: 30 are read in one run, the rest on the next", async () => {
+    const n = LARGE_FILE_READS_PER_RUN + 5;
+    const filesBySha: Record<string, BigFile[]> = {};
+    const blobs: Record<string, BlobAnswer> = {};
+    const shas: string[] = [];
+    for (let i = 0; i < n; i++) {
+      filesBySha[`c${i}`] = [{ filename: `src/f${i}.ts`, status: "added", additions: 2, deletions: 0, sha: `b${i}` }];
+      blobs[`b${i}`] = { text: "doWork();\ndoWork();\n" };
+      shas.push(`c${i}`);
+    }
+    const repo = repoName("v6-cap");
+    const dates = shas.map(() => DAY[0]);
+    const b1 = newLargeFileBudget();
+    const run1 = stubLarge(filesBySha, blobs);
+    const r1 = await fetchCommitDiffs(run1.octokit, "acme", repo, shas, prisma, dates, b1);
+    expect(run1.blobCalls).toHaveLength(LARGE_FILE_READS_PER_RUN);
+    expect(b1.pending).toBe(5);
+    expect(r1.weightedAdditions).toBeCloseTo(LARGE_FILE_READS_PER_RUN * 2);
+
+    const b2 = newLargeFileBudget();
+    const run2 = stubLarge(filesBySha, blobs);
+    const r2 = await fetchCommitDiffs(run2.octokit, "acme", repo, shas, prisma, dates, b2);
+    expect(run2.commitCalls).toEqual([]);
+    expect(run2.blobCalls).toHaveLength(5);
+    expect(b2.pending).toBe(0);
+    expect(r2.weightedAdditions).toBeCloseTo(n * 2);
+  });
+
+  it("(g) binary content (a NUL byte) is skipped, remembered, and never read again", async () => {
+    const repo = repoName("v6-nul");
+    const files = { c1: [{ filename: "src/data.ts", status: "added", additions: 10, deletions: 0, sha: "nul" }] };
+    const s = stubLarge(files, { nul: { raw: Buffer.from([0x61, 0x00, 0x62, 0x0a]) } });
+    const r = await fetchCommitDiffs(s.octokit, "acme", repo, ["c1"], prisma, DAY);
+    expect(r.weightedAdditions).toBe(0);
+    expect(JSON.parse((await cacheRow(repo, "c1"))!.files)[0].ftFull).toEqual({ skip: "binary" });
+    const again = stubLarge({}, {});
+    await fetchCommitDiffs(again.octokit, "acme", repo, ["c1"], prisma, DAY);
+    expect(again.blobCalls).toEqual([]);
+  });
+
+  it("(h) a file over 5 MB is skipped", async () => {
+    const repo = repoName("v6-5mb");
+    const s = stubLarge({ c1: [{ filename: "src/huge.ts", status: "added", additions: 200000, deletions: 0, sha: "big" }] },
+      { big: { text: "doWork();", size: 5 * 1024 * 1024 + 1 } });
+    const r = await fetchCommitDiffs(s.octokit, "acme", repo, ["c1"], prisma, DAY);
+    expect(r.weightedAdditions).toBe(0);
+    expect(JSON.parse((await cacheRow(repo, "c1"))!.files)[0].ftFull).toEqual({ skip: "too-large" });
+  });
+
+  it("(i) a commit with 301 files: the second page is read and every file counts", async () => {
+    const mk = (i: number): BigFile => ({ filename: `src/m${i}.ts`, status: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+doWork();" });
+    const page2 = "https://api.github.com/repositories/1/commits/c1?page=2";
+    const s = stubLarge({}, {}, {
+      "first:c1": { files: Array.from({ length: 300 }, (_, i) => mk(i)), next: page2 },
+      [page2]: { files: [mk(300)] },
+    });
+    const repo = repoName("v6-301");
+    const r = await fetchCommitDiffs(s.octokit, "acme", repo, ["c1"], prisma, ["2026-11-02T01:00:00Z"]);
+    expect(s.pageCalls).toEqual([page2]);
+    expect(r.filesChanged).toBe(301);
+    expect(r.codeLinesAdded).toBe(301);
+    const stored = JSON.parse((await cacheRow(repo, "c1"))!.files);
+    expect(stored.complete).toBe(true);
+    expect(stored.files).toHaveLength(301);
+
+    // A complete row is served from the cache: no commit call, no page call.
+    const again = stubLarge({}, {});
+    const r2 = await fetchCommitDiffs(again.octokit, "acme", repo, ["c1"], prisma, ["2026-11-02T01:00:00Z"]);
+    expect(again.commitCalls).toEqual([]);
+    expect(again.pageCalls).toEqual([]);
+    expect(r2).toEqual(r);
+  });
+
+  it("an old plain-array cached row (written before v6) is read as before", async () => {
+    const repo = repoName("v6-legacy");
+    const files = [{ filename: "src/a.ts", status: "modified", additions: 2, deletions: 0, patch: "@@ -0,0 +1,2 @@\n+doWork();\n+doWork();" }];
+    await prisma.cachedCommitDiff.create({ data: { repo: `acme/${repo}`, sha: "old", files: JSON.stringify(files) } });
+    const s = stubLarge({}, {});
+    const r = await fetchCommitDiffs(s.octokit, "acme", repo, ["old"], prisma, DAY);
+    expect(s.commitCalls).toEqual([]);
+    expect(r.weightedAdditions).toBeCloseTo(2);
   });
 });

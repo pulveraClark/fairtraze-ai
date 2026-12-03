@@ -38,6 +38,7 @@ describe("CountingRulesBlock", () => {
     expect(t).toContain(`Imports and comments: ${L.importOrComment}`);
     expect(t).toContain(`Other code: ${L.other}`);
     expect(t).toContain(`Blank or closing-only lines: ${L.empty}`);
+    expect(t).toContain("Large newly added files that GitHub does not show are read in full.");
     expect(t).toContain(`up to ${Math.round(COMMENT_IMPORT_SHARE_CAP * 100)}% of a commit; the excess counts ${GITHUB_OVER_CAP_FACTOR.toFixed(2)}`);
     expect(t).toContain(`first ${GITHUB_DAY_CAP_LINES.toLocaleString("en-US")} lines`);
     expect(t).toContain(`up to ${DOCS_INSERT_FULL_CHARS.toLocaleString("en-US")} characters; beyond that it counts ${DOCS_INSERT_OVER_FACTOR.toFixed(2)}`);

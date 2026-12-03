@@ -6,7 +6,7 @@ import {
 import { SCORING_RULES_VERSION } from "@shared/scoringRules";
 import { FOCUS_LIGHT } from "./ui/styles";
 
-// Read-only list of the counting rules that are fixed for every project (rules v5). Instructor-only: it lives in
+// Read-only list of the counting rules that are fixed for every project (rules v6). Instructor-only: it lives in
 // the Scoring settings window, which only the owning instructor can open. Every number is read from the shared
 // constants, never typed here. Display only: nothing here is read by scoring.
 
@@ -42,6 +42,7 @@ export function CountingRulesBlock({ showCode, showDocs }: { showCode: boolean; 
               <li>Blank or closing-only lines: {w(L.empty)}</li>
               <li>Imports and comments count in full up to {Math.round(COMMENT_IMPORT_SHARE_CAP * 100)}% of a commit; the excess counts {factor(GITHUB_OVER_CAP_FACTOR)}.</li>
               <li>Day cap: the first {big(GITHUB_DAY_CAP_LINES)} lines a member adds in a day count in full; the excess counts {factor(GITHUB_OVER_CAP_FACTOR)}.</li>
+              <li>Large newly added files that GitHub does not show are read in full.</li>
             </ul>
           </div>
         )}

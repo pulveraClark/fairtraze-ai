@@ -77,6 +77,35 @@ describe("reasonToReanalyze (skip if unchanged)", () => {
 });
 
 
+describe("reasonToReanalyze: large GitHub files still pending (rules v6)", () => {
+  const setPending = (projectId: number, extra: Record<string, unknown>) =>
+    prisma.report.updateMany({ where: { projectId }, data: { content: JSON.stringify({ report: {}, scoringRulesVersion: SCORING_RULES_VERSION, ...extra }) } });
+
+  it("pending files force a run; after the count went down the stall clock is gone, so it still runs", async () => {
+    const { project, group } = await setup("GITHUB");
+    await setPending(project.id, { githubLargeFilesPending: 12 });
+    expect(await reasonToReanalyze(group, await latestReportOf(project.id), commitAt(BEFORE), AFTER)).toBe("large-files-pending");
+    await setPending(project.id, { githubLargeFilesPending: 2 });
+    expect(await reasonToReanalyze(group, await latestReportOf(project.id), commitAt(BEFORE), AFTER)).toBe("large-files-pending");
+  });
+
+  it("flat for more than 24 h: no more extra runs (other reasons still apply)", async () => {
+    const { project, group } = await setup("COMBINED");
+    const stalledSince = new Date(AFTER.getTime() - 25 * 3600_000).toISOString();
+    await setPending(project.id, { githubLargeFilesPending: 3, githubPendingStalledSince: stalledSince });
+    expect(await reasonToReanalyze(group, await latestReportOf(project.id), commitAt(BEFORE), AFTER)).toBeNull();
+    const fresh = new Date(AFTER.getTime() - 2 * 3600_000).toISOString();
+    await setPending(project.id, { githubLargeFilesPending: 3, githubPendingStalledSince: fresh });
+    expect(await reasonToReanalyze(group, await latestReportOf(project.id), commitAt(BEFORE), AFTER)).toBe("large-files-pending");
+  });
+
+  it("a Docs-only group ignores the marker", async () => {
+    const { project, group } = await setup("EDITOR");
+    await setPending(project.id, { githubLargeFilesPending: 4 });
+    expect(await reasonToReanalyze(group, await latestReportOf(project.id), commitAt(BEFORE), AFTER)).toBeNull();
+  });
+});
+
 describe("back-off after a failed automatic run", () => {
   const HOUR = 60 * 60 * 1000;
   const NOW = new Date(Date.now() + 10 * 60 * 1000); // after the groups below are created, so they count as active

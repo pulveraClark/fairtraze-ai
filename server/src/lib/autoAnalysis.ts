@@ -4,6 +4,7 @@ import { fetchLatestCommitTime } from "./githubCommitMessages.js";
 import { projectsWithRepoChangedSince } from "./repoChange.js";
 import { LATEST_REPORT_ORDER } from "./latestReport.js";
 import { isRulesOutdated } from "@shared/scoringRules.js";
+import { largeFilesStillPending, type LargeFilesPendingStored } from "./largeFilesPending.js";
 import { runAnalysis, silentProgress, type AnalysisResult } from "./analysisRunner.js";
 import { isAnalysisRunning } from "./analysisLock.js";
 import { isAnalysisFailureCode, type AnalysisFailureCode } from "@shared/failureMessages.js";
@@ -112,6 +113,7 @@ export type ChangeReason =
   | "settings-changed"
   | "repo-changed"
   | "rules-outdated"
+  | "large-files-pending"
   | "new-docs-edits"
   | "new-commits";
 
@@ -138,19 +140,22 @@ export async function reasonToReanalyze(
   group: DueGroup,
   lastReport: { id: number; generatedAt: Date; content: string | null } | null,
   deps: ChangeDeps = defaultDeps(),
+  now: Date = new Date(),
 ): Promise<ChangeReason | null> {
   if (!lastReport) return "no-report";
   if (group.membershipChangedAt) return "membership-changed";
   if (group.scoringConfigChangedAt) return "settings-changed";
   if ((await projectsWithRepoChangedSince(new Map([[group.id, lastReport.generatedAt]]))).has(group.id)) return "repo-changed";
 
-  let stored: { scoringRulesVersion?: number } | null = null;
+  let stored: ({ scoringRulesVersion?: number } & LargeFilesPendingStored) | null = null;
   try {
-    stored = lastReport.content ? (JSON.parse(lastReport.content) as { scoringRulesVersion?: number }) : null;
+    stored = lastReport.content ? (JSON.parse(lastReport.content) as { scoringRulesVersion?: number } & LargeFilesPendingStored) : null;
   } catch {
     stored = null;
   }
   if (isRulesOutdated(stored)) return "rules-outdated";
+  // Rules v6: the last run left large GitHub files unread (budget); read the next batch. Stops after 24 h with no progress.
+  if (group.sourceType !== "EDITOR" && largeFilesStillPending(stored, now)) return "large-files-pending";
 
   if (group.sourceType !== "GITHUB" && group.documentId !== null) {
     const edit = await prisma.editEvent.findFirst({

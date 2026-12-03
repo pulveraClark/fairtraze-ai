@@ -17,7 +17,10 @@
 //   5 = GitHub: line structure weights (UnifIDE), comment/import cap (30% of a commit), per-member
 //       per-Manila-day cap (600 weighted lines in full, 0.10 beyond), see shared/src/lineStructure.ts.
 //       Docs rules (repeated text, insert rule, day cap, block weights) join version 5 in later commits.
-export const SCORING_RULES_VERSION = 5;
+//   6 = GitHub: a newly added text file that GitHub sends without a patch (diff too large) is read in full
+//       (git blob) and counted through the same version 5 path; before, it counted 0. Modified, renamed,
+//       generated and binary files with no patch still count 0. No weight, cap or threshold changed.
+export const SCORING_RULES_VERSION = 6;
 
 /** True when a stored report was scored with older rules. A missing version means version 1. */
 export function isRulesOutdated(stored: { scoringRulesVersion?: number } | null | undefined): boolean {

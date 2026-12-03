@@ -2,6 +2,8 @@
 
 Same synthetic team of four (Members A to D) and the same "today" (rules v4, real `shared/` scoring) as `STUDY_2C_STAGE1.md`. Every number is Member D's share. "Stage 1 proposal" is the earlier study rule set; "Shipped v5" is what the app uses now. Read-only: nothing here changes any score in the app.
 
+**Rules v6:** v6 differs from v5 only for large newly added files that GitHub does not show; Table 69 is unchanged.
+
 Reproduce with `npx tsx scripts/study-2c/shippedStudy.ts` (prints this table; writes no file, no database, no network).
 
 | Scenario (member D) | Today (v4) | Stage 1 proposal | Shipped v5 | Difference (points) | Flags under shipped v5 |

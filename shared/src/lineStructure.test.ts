@@ -7,7 +7,7 @@ import { SCORING_RULES_VERSION } from "./scoringRules";
 
 describe("rules v5 constants", () => {
   it("are the locked values", () => {
-    expect(SCORING_RULES_VERSION).toBe(5);
+    expect(SCORING_RULES_VERSION).toBe(6); // v6 changed which files are read, not these values
     expect(LINE_STRUCTURE_WEIGHTS).toEqual({ definition: 2.0, control: 1.5, literalAssign: 0.8, importOrComment: 0.3, other: 1.0, empty: 0 });
     expect(COMMENT_IMPORT_SHARE_CAP).toBe(0.3);
     expect(GITHUB_DAY_CAP_LINES).toBe(600);

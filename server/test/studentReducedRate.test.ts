@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import request from "supertest";
 import type { ScoredMember, DocumentScoredMember, CombinedScoredMember, TeamReport, AnyScoredMember } from "@shared/types.js";
 import { prisma } from "../src/lib/prisma.js";
+import { SCORING_RULES_VERSION } from "@shared/scoringRules.js";
 import { createApp } from "../src/app.js";
 import {
   createUser, authHeaderFor, createClassSection, createAssignment, createProject, createMembership,
@@ -54,7 +55,7 @@ async function setup(sourceType: "GITHUB" | "EDITOR" | "COMBINED", leaderIsViewe
   return { project, a, b };
 }
 const save = (projectId: number, report: TeamReport<AnyScoredMember>) =>
-  prisma.report.create({ data: { projectId, gini: report.gini, teamHealth: report.teamHealth, content: JSON.stringify({ report, narrative: null, scoringRulesVersion: 5 }) } });
+  prisma.report.create({ data: { projectId, gini: report.gini, teamHealth: report.teamHealth, content: JSON.stringify({ report, narrative: null, scoringRulesVersion: SCORING_RULES_VERSION }) } });
 const get = (projectId: number, user: Parameters<typeof authHeaderFor>[0]) =>
   request(app).get(`/api/student/group/${projectId}`).set("Authorization", authHeaderFor(user));
 

@@ -1,5 +1,6 @@
 import { prisma } from "./prisma.js";
 import { fetchRepoStats, type GitHubProgress } from "./github.js";
+import { largeFilesPendingExtras, type LargeFilesPendingStored } from "./largeFilesPending.js";
 import { computeTeamReport } from "@shared/scoring.js";
 import { SCORING_RULES_VERSION } from "@shared/scoringRules.js";
 import { computeDocumentTeamReport } from "@shared/documentScoring.js";
@@ -210,7 +211,7 @@ function buildRawMembers(
   return { rawMembers, unmatchedLogins };
 }
 
-interface StoredReport {
+interface StoredReport extends LargeFilesPendingStored {
   report?: TeamReport; narrative?: string; narrativeOutdated?: boolean;
   narrativeBasis?: string; narrativeInputHash?: string; narrativeAt?: string;
   narrativeNames?: Array<{ userId: number; name: string }>;
@@ -397,7 +398,7 @@ async function runAnalysisUnlocked(projectId: number, { progress, actorInstructo
         projectId,
         gini:      report.gini,
         teamHealth: report.teamHealth,
-        content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras, activityByDay: buildActivityByDay({ roster, githubRaw, documentRaw }) }),
+        content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras, ...largeFilesPendingExtras(stored, rawData.largeFilesPending ?? 0, new Date()), activityByDay: buildActivityByDay({ roster, githubRaw, documentRaw }) }),
       },
     });
 
@@ -497,7 +498,7 @@ async function runAnalysisUnlocked(projectId: number, { progress, actorInstructo
       projectId,
       gini:      report.gini,
       teamHealth: report.teamHealth,
-      content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras, activityByDay: buildActivityByDay({ roster: project.groupMemberships.map((m) => ({ userId: m.user.id, githubUsername: m.user.githubUsername ?? "" })), githubRaw: rawMembers }) }),
+      content:   JSON.stringify({ report, narrative: savedNarrative, unmatchedLogins, scoringConfig, scoringRulesVersion: SCORING_RULES_VERSION, ...policy.contentExtras, ...largeFilesPendingExtras(stored, rawData.largeFilesPending ?? 0, new Date()), activityByDay: buildActivityByDay({ roster: project.groupMemberships.map((m) => ({ userId: m.user.id, githubUsername: m.user.githubUsername ?? "" })), githubRaw: rawMembers }) }),
     },
   });
 

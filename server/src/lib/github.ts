@@ -7,6 +7,8 @@ import { classifyCommit, COMMIT_IMPACT } from "@shared/commitClassifier.js";
 import { applyCommentImportCap, capDayOnly, structureFileValue } from "@shared/lineStructure.js";
 import { analysisDayOf } from "@shared/analysisDay.js";
 import { githubReducedRate, type ReducedRate } from "@shared/reducedRate.js";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { isBinaryPath } from "./binaryPaths.js";
 
 // Cap on how many of a member's commits get diff-sampled for line-level analysis.
 // Kept well within GitHub's 5,000 req/hr authenticated rate limit — see CLAUDE.md's
@@ -75,6 +77,11 @@ interface GitHubCommitListItem {
   };
 }
 
+// Rules v6: the full text of a newly added file that GitHub sent without a patch. Stored on the file entry in the
+// commit-diff cache. `gz` is the file's text, gzipped and base64-encoded. `skip` records a file that will never be
+// read (a blob never changes, so this is safe to keep). A failed read stores nothing, so it is tried again later.
+export type FullFileText = { gz: string } | { skip: "binary" | "too-large" };
+
 interface GitHubCommitDetail {
   files?: Array<{
     filename: string;
@@ -82,7 +89,110 @@ interface GitHubCommitDetail {
     additions?: number;
     deletions?: number;
     patch?: string;
+    sha?: string;          // blob sha of the file's new version (GitHub sends it; old cached rows have it too)
+    ftFull?: FullFileText; // ours, never from GitHub
   }>;
+}
+
+// ── Rules v6: large newly added files ────────────────────────────────────────
+// GitHub leaves out `patch` when a file's diff is too large. For a newly ADDED text file the whole file is the
+// added lines, so it is read in full (git blob) and goes through exactly the same counting as a patch. Modified,
+// renamed and removed files with no patch, generated files and binary files still count 0.
+
+/** Blob reads per analysis run (one per file; a single retry is not counted again). The rest wait for a later run. */
+export const LARGE_FILE_READS_PER_RUN = 30;
+/** Extra commit pages (commits with more than 300 files) per analysis run. */
+export const COMMIT_EXTRA_PAGES_PER_RUN = 90;
+/** A file larger than this is never read. */
+export const LARGE_FILE_MAX_BYTES = 5 * 1024 * 1024;
+/** Stored text (gzip, base64) longer than this is not kept; the file counts 0. Keeps the cache small on Neon. */
+export const LARGE_FILE_MAX_STORED_CHARS = 500_000;
+/** GitHub lists at most this many files per page of a commit, and at most 10 pages (3,000 files). */
+const COMMIT_FILES_PAGE_SIZE = 300;
+const COMMIT_FILES_MAX_PAGES = 10;
+
+/** Timing for blob reads. Mutable only so tests can shorten the retry wait. */
+export const largeFileTiming = { retryDelayMs: 1000, timeoutMs: 20_000 };
+
+/** Shared by every member of one analysis run. `pending` = large files or commit pages left for a later run. */
+export interface LargeFileBudget {
+  readsLeft: number;
+  pagesLeft: number;
+  pending: number;
+  rateLimited: boolean;
+}
+
+export function newLargeFileBudget(): LargeFileBudget {
+  return { readsLeft: LARGE_FILE_READS_PER_RUN, pagesLeft: COMMIT_EXTRA_PAGES_PER_RUN, pending: 0, rateLimited: false };
+}
+
+type CommitFile = NonNullable<GitHubCommitDetail["files"]>[number];
+
+/** A newly added, non-generated, non-binary file with added lines that GitHub sent without a patch. */
+export function isLargeAddedCandidate(file: CommitFile): boolean {
+  return !file.patch
+    && file.status === "added"
+    && (file.additions ?? 0) > 0
+    && typeof file.sha === "string" && file.sha.length > 0
+    && categorizeFile(file.filename) !== "generated"
+    && !isBinaryPath(file.filename);
+}
+
+/** The added lines of a read file, split like a patch's `+` lines (no empty line after a final newline). */
+function fullTextLines(full: FullFileText | undefined): string[] | null {
+  if (!full || !("gz" in full)) return null;
+  const text = gunzipSync(Buffer.from(full.gz, "base64")).toString("utf8");
+  const lines = text.split("\n");
+  if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
+function isRateLimitError(err: unknown): boolean {
+  const e = (err ?? {}) as { status?: number; message?: string; response?: { headers?: Record<string, string | number | undefined> } };
+  if (e.status === 429) return true;
+  if (e.status !== 403) return false;
+  return String(e.response?.headers?.["x-ratelimit-remaining"]) === "0" || /rate limit/i.test(e.message ?? "");
+}
+
+/**
+ * Reads one blob. Retries once after a short wait; a second failure gives null (the file counts 0 and nothing is
+ * stored, so a later run tries again). After a rate-limit answer no further blob is read in this run. Never throws.
+ */
+async function readAddedBlob(
+  octokit: Octokit, owner: string, repo: string, blobSha: string, budget: LargeFileBudget,
+): Promise<FullFileText | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, largeFileTiming.retryDelayMs));
+    try {
+      const res = await octokit.request("GET /repos/{owner}/{repo}/git/blobs/{file_sha}", {
+        owner, repo, file_sha: blobSha, request: { signal: AbortSignal.timeout(largeFileTiming.timeoutMs) },
+      });
+      const data = res.data as { content?: string; encoding?: string; size?: number };
+      if ((data.size ?? 0) > LARGE_FILE_MAX_BYTES) return { skip: "too-large" };
+      if (data.encoding !== "base64" || typeof data.content !== "string") throw new Error("unexpected blob encoding");
+      const bytes = Buffer.from(data.content, "base64");
+      if (bytes.length > LARGE_FILE_MAX_BYTES) return { skip: "too-large" };
+      if (bytes.includes(0)) return { skip: "binary" };
+      const gz = gzipSync(bytes).toString("base64");
+      if (gz.length > LARGE_FILE_MAX_STORED_CHARS) return { skip: "too-large" };
+      return { gz };
+    } catch (err) {
+      if (isRateLimitError(err)) {
+        budget.rateLimited = true;
+        return null;
+      }
+      // anything else (404, timeout, network): retry once, then give up
+    }
+  }
+  return null;
+}
+
+/** The next-page URL from a GitHub Link header, if any. */
+function nextPageUrl(headers: unknown): string | null {
+  const link = (headers as { link?: string } | undefined)?.link;
+  if (!link) return null;
+  const m = link.split(",").map((p) => p.match(/<([^>]+)>\s*;\s*rel="next"/)).find(Boolean);
+  return m ? m[1]! : null;
 }
 
 async function fetchContributorStats(
@@ -159,43 +269,128 @@ async function fetchCommitShasAndDates(
 
 type CommitFiles = NonNullable<GitHubCommitDetail["files"]>;
 
+// One commit's files as cached. `complete` is false while a commit with more than 300 files still has pages to
+// read; `nextUrl` is where the next read starts.
+interface CommitEntry {
+  files: CommitFiles;
+  complete: boolean;
+  nextUrl?: string;
+  pages: number;
+}
+
+// Cache JSON: the plain `files` array (every row written before rules v6, and every ordinary commit since), or
+// { v: 2, files, complete, nextUrl?, pages } for a commit with 300+ files. An old plain row with 300+ files may
+// have been cut at GitHub's first page, so it is read again from page 1.
+function parseCachedFiles(json: string): CommitEntry | null {
+  const parsed = JSON.parse(json) as CommitFiles | { v: 2; files?: CommitFiles; complete?: boolean; nextUrl?: string; pages?: number };
+  if (Array.isArray(parsed)) {
+    return parsed.length >= COMMIT_FILES_PAGE_SIZE ? null : { files: parsed, complete: true, pages: 1 };
+  }
+  return { files: parsed.files ?? [], complete: parsed.complete !== false, nextUrl: parsed.nextUrl, pages: parsed.pages ?? 1 };
+}
+
+function serializeEntry(e: CommitEntry): string {
+  if (e.complete && e.files.length < COMMIT_FILES_PAGE_SIZE) return JSON.stringify(e.files);
+  return JSON.stringify({ v: 2, files: e.files, complete: e.complete, ...(e.nextUrl ? { nextUrl: e.nextUrl } : {}), pages: e.pages });
+}
+
+/** Reads further pages of a commit with more than 300 files, as far as the run's page budget allows. */
+async function readMorePages(octokit: Octokit, entry: CommitEntry, budget: LargeFileBudget): Promise<boolean> {
+  let changed = false;
+  while (!entry.complete && entry.nextUrl && entry.pages < COMMIT_FILES_MAX_PAGES && budget.pagesLeft > 0) {
+    budget.pagesLeft--;
+    const res = await octokit.request(`GET ${entry.nextUrl}`);
+    entry.files.push(...((res.data as GitHubCommitDetail).files ?? []));
+    entry.pages++;
+    entry.nextUrl = nextPageUrl(res.headers) ?? undefined;
+    if (!entry.nextUrl || entry.pages >= COMMIT_FILES_MAX_PAGES) {
+      entry.complete = true;
+      entry.nextUrl = undefined;
+    }
+    changed = true;
+  }
+  return changed;
+}
+
 // Commit diffs are immutable — a SHA never changes, so its diff never needs invalidating.
-// Reads/writes the raw `files` array as GitHub returns it (never a derived/weighted value),
-// so every row — cached or freshly fetched — flows through the same classification code
-// below. Batched: one read + one write per fetchCommitDiffs call, not one per SHA.
+// Reads/writes the raw `files` array as GitHub returns it (never a derived/weighted value), plus (rules v6) the
+// gzipped text of large newly added files, so every row — cached or freshly fetched — flows through the same
+// classification code below. Batched: one read, one insert batch, and one update per changed cached row.
 async function getFilesForShas(
   prisma: PrismaClient,
   octokit: Octokit,
   owner: string,
   repo: string,
-  shas: string[]
+  shas: string[],
+  budget: LargeFileBudget,
 ): Promise<Map<string, CommitFiles>> {
   const repoKey = `${owner}/${repo}`.toLowerCase();
-  const filesBySha = new Map<string, CommitFiles>();
+  const entries = new Map<string, CommitEntry>();
+  const cachedShas = new Set<string>();
+  const dirty = new Set<string>();
 
   const cached = await prisma.cachedCommitDiff.findMany({
     where: { repo: repoKey, sha: { in: shas } },
   });
   for (const row of cached) {
-    filesBySha.set(row.sha, JSON.parse(row.files) as CommitFiles);
+    cachedShas.add(row.sha);
+    const entry = parseCachedFiles(row.files);
+    if (entry) entries.set(row.sha, entry);
   }
 
-  const toInsert: { repo: string; sha: string; files: string }[] = [];
   for (const sha of shas) {
-    if (filesBySha.has(sha)) continue;
+    if (entries.has(sha)) continue;
     const response = await octokit.request(
       "GET /repos/{owner}/{repo}/commits/{ref}",
       { owner, repo, ref: sha }
     );
     const files = (response.data as GitHubCommitDetail).files ?? [];
-    filesBySha.set(sha, files);
-    toInsert.push({ repo: repoKey, sha, files: JSON.stringify(files) });
+    const nextUrl = files.length >= COMMIT_FILES_PAGE_SIZE ? nextPageUrl(response.headers) : null;
+    entries.set(sha, { files, complete: !nextUrl, ...(nextUrl ? { nextUrl } : {}), pages: 1 });
+    dirty.add(sha);
   }
 
+  // Commits with more than 300 files: the remaining pages, oldest commit first, within the run's page budget.
+  for (const sha of shas) {
+    const entry = entries.get(sha)!;
+    if (entry.complete) continue;
+    if (await readMorePages(octokit, entry, budget)) dirty.add(sha);
+    if (!entry.complete) budget.pending++;
+  }
+
+  // Large newly added files with no patch: read in full, oldest commit first, within the run's read budget.
+  for (const sha of shas) {
+    for (const file of entries.get(sha)!.files) {
+      if (!isLargeAddedCandidate(file) || file.ftFull) continue;
+      if (budget.readsLeft <= 0 || budget.rateLimited) {
+        budget.pending++;
+        continue;
+      }
+      budget.readsLeft--;
+      const full = await readAddedBlob(octokit, owner, repo, file.sha!, budget);
+      if (full) {
+        file.ftFull = full;
+        dirty.add(sha);
+      } else {
+        budget.pending++;
+      }
+    }
+  }
+
+  const toInsert: { repo: string; sha: string; files: string }[] = [];
+  for (const sha of dirty) {
+    if (!cachedShas.has(sha)) toInsert.push({ repo: repoKey, sha, files: serializeEntry(entries.get(sha)!) });
+  }
   if (toInsert.length > 0) {
     await prisma.cachedCommitDiff.createMany({ data: toInsert, skipDuplicates: true });
   }
+  for (const sha of dirty) {
+    if (!cachedShas.has(sha)) continue;
+    await prisma.cachedCommitDiff.updateMany({ where: { repo: repoKey, sha }, data: { files: serializeEntry(entries.get(sha)!) } });
+  }
 
+  const filesBySha = new Map<string, CommitFiles>();
+  for (const [sha, entry] of entries) filesBySha.set(sha, entry.files);
   return filesBySha;
 }
 
@@ -210,7 +405,8 @@ export async function fetchCommitDiffs(
   repo: string,
   shas: string[],
   prisma: PrismaClient = defaultPrisma,
-  shaDates: string[] = []
+  shaDates: string[] = [],
+  budget: LargeFileBudget = newLargeFileBudget(),
 ): Promise<{
   codeLinesAdded: number;
   commentLinesAdded: number;
@@ -244,7 +440,7 @@ export async function fetchCommitDiffs(
 
   // Process oldest-first so self-churn tracking is chronologically correct
   const orderedShas = [...shas].reverse();
-  const filesBySha = await getFilesForShas(prisma, octokit, owner, repo, orderedShas);
+  const filesBySha = await getFilesForShas(prisma, octokit, owner, repo, orderedShas, budget);
 
   // shaDates is parallel to `shas` (newest first), orderedShas is reversed.
   const dateBySha = new Map<string, string>();
@@ -278,17 +474,22 @@ export async function fetchCommitDiffs(
 
       if (category === "source" || category === "test") commitHasSourceFiles = true;
 
-      if (!file.patch) continue;
-
-      // Parse patch: collect added lines and count deleted lines
-      const addedLines: string[] = [];
-      let   patchDeletedCount = 0;
-      for (const patchLine of file.patch.split("\n")) {
-        if (patchLine.startsWith("+") && !patchLine.startsWith("++")) {
-          addedLines.push(patchLine.slice(1));
-        } else if (patchLine.startsWith("-") && !patchLine.startsWith("--")) {
-          patchDeletedCount++;
+      // Added lines come from the patch, or (rules v6) from the full text of a large newly added file that
+      // GitHub sent without one. Everything below is the same for both. Any other file with no patch counts 0.
+      let addedLines: string[] = [];
+      let patchDeletedCount = 0;
+      if (file.patch) {
+        for (const patchLine of file.patch.split("\n")) {
+          if (patchLine.startsWith("+") && !patchLine.startsWith("++")) {
+            addedLines.push(patchLine.slice(1));
+          } else if (patchLine.startsWith("-") && !patchLine.startsWith("--")) {
+            patchDeletedCount++;
+          }
         }
+      } else {
+        const full = isLargeAddedCandidate(file) ? fullTextLines(file.ftFull) : null;
+        if (!full) continue;
+        addedLines = full; // a newly added file has no deleted lines
       }
 
       // Self-churn: how many of the deleted lines were previously added by this member
@@ -365,8 +566,10 @@ export async function fetchRepoStats(
   githubToken: string,
   requiredLogins: string[] = [],
   onProgress?: (progress: GitHubProgress) => void
-): Promise<{ contributors: GitHubContributorData[] }> {
+): Promise<{ contributors: GitHubContributorData[]; largeFilesPending: number }> {
   const octokit = new Octokit({ auth: githubToken });
+  // One budget for the whole run: at most LARGE_FILE_READS_PER_RUN blob reads and COMMIT_EXTRA_PAGES_PER_RUN pages.
+  const budget = newLargeFileBudget();
   const { owner, repo } = parseRepoUrl(repoUrl);
 
   const contributorStats = await fetchContributorStats(octokit, owner, repo);
@@ -406,7 +609,7 @@ export async function fetchRepoStats(
     );
 
     const shasToSample = shas.slice(0, COMMIT_DIFF_SAMPLE_CAP);
-    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample, defaultPrisma, shaDates.slice(0, COMMIT_DIFF_SAMPLE_CAP));
+    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample, defaultPrisma, shaDates.slice(0, COMMIT_DIFF_SAMPLE_CAP), budget);
 
     const entry: GitHubContributorData = {
       githubUsername: login,
@@ -440,7 +643,7 @@ export async function fetchRepoStats(
     }
 
     const shasToSample = shas.slice(0, COMMIT_DIFF_SAMPLE_CAP);
-    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample, defaultPrisma, shaDates.slice(0, COMMIT_DIFF_SAMPLE_CAP));
+    const lineCounts = await fetchCommitDiffs(octokit, owner, repo, shasToSample, defaultPrisma, shaDates.slice(0, COMMIT_DIFF_SAMPLE_CAP), budget);
 
     // additions/deletions come from the weekly stats breakdown in the stats API.
     // For the fallback path we derive them from the diff data instead.
@@ -460,5 +663,5 @@ export async function fetchRepoStats(
     reportProgress(recovered);
   }
 
-  return { contributors };
+  return { contributors, largeFilesPending: budget.pending };
 }
