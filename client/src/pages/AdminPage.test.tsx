@@ -558,6 +558,30 @@ describe("AdminPage compact list: menu, pagination, overview, phone", () => {
       expect(screen.getByRole("button", { name: "Pat Lee" })).toHaveAttribute("aria-expanded", "false");
     });
 
+    // UX-10
+    it("Filters shows and hides the filters", async () => {
+      stubPhone();
+      renderPage();
+      const user = userEvent.setup();
+      const toggle = screen.getByRole("button", { name: "Filters" });
+      const panel = document.getElementById("admin-user-filters")!;
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(toggle).toHaveAttribute("aria-controls", "admin-user-filters");
+      expect(panel).toHaveClass("hidden");
+      expect(panel).toContainElement(screen.getByRole("combobox", { name: "Filter by role" }));
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      expect(toggle).toHaveTextContent("Hide filters");
+      expect(panel).not.toHaveClass("hidden");
+
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(toggle).toHaveTextContent("Filters");
+      expect(toggle).not.toHaveTextContent("Hide filters");
+      expect(panel).toHaveClass("hidden");
+    });
+
     it("'Open account details' is the one way to the side panel on a phone", async () => {
       stubPhone();
       renderPage();
