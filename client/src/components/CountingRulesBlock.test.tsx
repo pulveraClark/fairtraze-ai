@@ -1,3 +1,4 @@
+// Test cases: INS-05 (new), INS-15 (new), UX-07 (new) (FairTraze test case sheet)
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { CountingRulesBlock, COUNTING_RULES_INTRO, UNIFIDE_NOTE, OWN_DESIGN_NOTE } from "./CountingRulesBlock";
@@ -12,6 +13,7 @@ afterEach(() => { cleanup(); vi.resetModules(); vi.doUnmock("@shared/lineStructu
 const text = () => screen.getByTestId("counting-rules").textContent ?? "";
 
 describe("CountingRulesBlock", () => {
+  // INS-05: the closed "How lines and text are counted (fixed)" section shows
   it("is collapsed by default and has the agreed title, intro, version and notes", () => {
     render(<CountingRulesBlock showCode showDocs />);
     const el = screen.getByTestId("counting-rules") as HTMLDetailsElement;
@@ -28,6 +30,7 @@ describe("CountingRulesBlock", () => {
     expect(text()).not.toMatch(/fallback|unknown/i);
   });
 
+  // INS-15: every fixed counting-rule number shows, from the shared constants
   it("shows every number from the shared constants", () => {
     render(<CountingRulesBlock showCode showDocs />);
     const t = text();

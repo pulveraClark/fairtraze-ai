@@ -1,3 +1,4 @@
+// Test cases: LDR-05 (new), RPT-12 (new), RPT-21 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { EvidenceReportDto } from "@shared/evidenceReport";

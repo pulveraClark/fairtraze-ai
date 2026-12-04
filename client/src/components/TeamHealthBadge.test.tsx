@@ -1,3 +1,4 @@
+// Test cases: INS-10 (new), RPT-04 (new), RPT-17 (new), UX-10 (new) (FairTraze test case sheet)
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

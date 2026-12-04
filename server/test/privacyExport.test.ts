@@ -1,3 +1,4 @@
+// Test cases: PRV-15 (new), INT-031 (existing), STU-17 (existing), INT-040 (existing), PRV-11 (existing), PRV-12 (existing) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { prisma } from "../src/lib/prisma.js";
@@ -64,6 +65,7 @@ describe("GET /api/privacy/export", () => {
     }
   });
 
+  // PRV-15: the export shows the reduced rate as yes/no only
   it("shows reduced-rate as yes/no only: reducedNote true, no reducedRate, amounts or reasons; absent when none", async () => {
     const { user: instructor } = await createUser({ systemRole: "INSTRUCTOR" });
     const cs = await createClassSection(instructor.id);

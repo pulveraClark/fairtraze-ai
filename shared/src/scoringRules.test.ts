@@ -1,3 +1,4 @@
+// Test cases: RPT-10 (existing) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import { SCORING_RULES_VERSION, isRulesOutdated } from "./scoringRules";
 

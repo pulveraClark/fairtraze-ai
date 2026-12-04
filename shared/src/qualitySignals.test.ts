@@ -1,3 +1,4 @@
+// Test cases: RPT-16 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import { kindOfWork, testLineSharePct, KIND_LABELS } from "./qualitySignals";
 

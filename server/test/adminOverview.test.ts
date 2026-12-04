@@ -1,3 +1,4 @@
+// Test cases: ADM-11 (new), INT-044 (new), ADM-05 (existing) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -26,6 +27,7 @@ describe("GET /api/admin/overview", () => {
 });
 
 describe("GET /api/admin/overview/charts", () => {
+  // ADM-11: Account charts data is counts only
   it("returns counts only: status per role and distinct students per department", async () => {
     const { user: admin } = await createUser({ systemRole: "ADMIN" });
     const { user: instructor } = await createUser({ systemRole: "INSTRUCTOR" });

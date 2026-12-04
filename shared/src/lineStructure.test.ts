@@ -1,3 +1,4 @@
+// Test cases: INT-013 (new), INT-015 (new), RPT-18 (new), RPT-19 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import {
   classifyStructure, capWithDiminishingReturns, capDayOnly, applyCommentImportCap, structureFileValue,
@@ -40,6 +41,7 @@ describe("classifyStructure", () => {
   });
 });
 
+// RPT-19: the day cap counts a big day in part
 describe("day cap (no per-commit cap)", () => {
   it("counts a day in full up to 600, the rest at 0.10", () => {
     expect(capWithDiminishingReturns(600, 600, 0.1)).toBe(600);
@@ -58,6 +60,7 @@ describe("day cap (no per-commit cap)", () => {
   });
 });
 
+// RPT-18: comment padding over 30% of a commit counts less
 describe("comment/import cap (per commit)", () => {
   it("comments at or under 30% count in full", () => {
     expect(applyCommentImportCap(100, 30)).toBe(100);

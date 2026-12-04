@@ -1,3 +1,4 @@
+// Test cases: INT-043 (new), RPT-15 (new) (FairTraze test case sheet)
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import InstructorChartsPanel from "./InstructorCharts";
@@ -31,6 +32,7 @@ describe("InstructorChartsPanel", () => {
     expect(screen.queryByRole("img", { name: /^Cai:/ })).toBeNull();
   });
 
+  // INT-043: Tasks per member shows task counts by status for each member
   it("tasks per member: counts by status with an unassigned row, in its own group", async () => {
     state.data = data; state.isError = false;
     board.data = {

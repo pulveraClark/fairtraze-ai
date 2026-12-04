@@ -1,3 +1,4 @@
+// Test cases: ADM-11 (new), INT-044 (new) (FairTraze test case sheet)
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -28,6 +29,7 @@ function mount(fetchImpl: () => Promise<Response>) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("AdminChartsPanel", () => {
+  // ADM-11: Account charts draws the three charts from counts only
   it("draws the three admin charts from counts, with the numbers written out", async () => {
     mount(async () => new Response(JSON.stringify(data), { status: 200 }));
     expect(screen.getByRole("dialog", { name: "Account charts" })).toBeTruthy();

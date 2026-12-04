@@ -1,3 +1,4 @@
+// Test cases: RPT-10 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { SCORING_RULES_VERSION } from "@shared/scoringRules.js";
@@ -31,6 +32,7 @@ async function summaryItem(instructor: Awaited<ReturnType<typeof setup>>["instru
   return (res.body.summary as { projectId: number; rulesOutdated: boolean }[]).find((s) => s.projectId === projectId);
 }
 
+// RPT-10: reports made with older rules read as outdated
 describe("reports scored with older rules are marked outdated (read time, nothing recomputed)", () => {
   it("a report without scoringRulesVersion is outdated for the instructor (summary and report) and the student", async () => {
     const { instructor, project, student } = await setup("EDITOR");

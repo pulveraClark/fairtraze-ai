@@ -1,3 +1,4 @@
+// Test cases: INT-013 (new), RPT-18 (new) (FairTraze test case sheet)
 import { describe, it, expect, vi, beforeAll } from "vitest";
 
 // The global setupFile (test/setupEnv.ts) mocks this whole module for every other test
@@ -233,6 +234,7 @@ describe("fetchRepoStats merge-commit exclusion", () => {
     expect(sum(member.commitImpactBreakdown)).toBe(member.commits);
   });
 
+  // INT-013: GitHub lines are counted with rules v5
   it("weights lines by structure (rules v5): literal 0.8, comment 0.3, blank 0 in weightedAdditions, display counts unchanged", async () => {
     const patch = ["@@ -0,0 +1,6 @@", "+const a = 1;", "+const b = 2;", "+// note", "+// note 2", "+", "+"].join("\n");
     const { member } = await run(
@@ -387,6 +389,7 @@ describe("rules v6: large newly added files with no patch", () => {
     expect(typeof stored[0].ftFull.gz).toBe("string");
   });
 
+  // RPT-18: a comment-padded file is counted at a reduced rate
   it("(b) a padded file goes through the comment cap and the day cap, and the reduced-rate line can show", async () => {
     const padded = [
       ...Array.from({ length: 6000 }, () => "// explaining the obvious"),

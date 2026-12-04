@@ -1,3 +1,4 @@
+// Test cases: INT-043 (new), LDR-01 (new), LDR-07 (new), PRV-02 (new) (FairTraze test case sheet)
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import LeaderChartsPanel from "./LeaderCharts";
@@ -22,6 +23,7 @@ describe("countTasksByStatus", () => {
 describe("LeaderChartsPanel: task progress", () => {
   const props = { chartId: null, onEnlarge: () => {}, onBack: () => {}, open: true, onClose: () => {}, projectId: 7, analyzedAt: new Date(Date.now() - 3600_000).toISOString() };
 
+  // INT-043: Task progress shows the count for each status
   it("shows each status with its count and percent, last analyzed and no outdated note when current", () => {
     state.data = tasks; state.isLoading = false; state.isError = false;
     render(<LeaderChartsPanel {...props} outdated={false} />);
@@ -51,6 +53,7 @@ describe("LeaderChartsPanel: task progress", () => {
     expect(screen.getAllByTestId("chart-empty").map((e) => e.textContent)).toContain("Fills in after the first task is added.");
   });
 
+  // PRV-02: Team charts show no Gini, health or AI wording
   it("never shows Gini, health or AI wording", () => {
     state.data = tasks;
     const { baseElement } = render(<LeaderChartsPanel {...props} outdated={false} />);

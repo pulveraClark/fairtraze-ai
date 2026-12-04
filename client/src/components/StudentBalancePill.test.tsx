@@ -1,3 +1,4 @@
+// Test cases: LDR-01 (new), PRV-17 (new), STU-01 (new), UX-10 (new) (FairTraze test case sheet)
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -20,6 +21,7 @@ describe("StudentBalancePill", () => {
     expect(trigger().querySelector("span")!.className).toBe(CLS);
   });
 
+  // LDR-01: the leader's pill explains itself with the biggest, smallest and equal share
   it("leader (numbers): label, biggest/smallest/equal line, footer", async () => {
     const user = userEvent.setup();
     render(pill({ shares: [0.538, 0.2, 0.1, 0.1, 0.062] }));
@@ -97,6 +99,7 @@ describe("StudentBalancePill", () => {
     expect(screen.queryByTestId("balance-popover")).toBeNull();
   });
 
+  // STU-01: tapping the pill on a class card does not open the class
   it("inside a clickable card (the dashboard class card): tap, Enter and Space do not run the card's handlers", async () => {
     const user = userEvent.setup();
     const open = vi.fn();

@@ -1,3 +1,4 @@
+// Test cases: ADM-05 (new), ADM-12 (new), ADM-01 (existing), ADM-02 (existing), ADM-03 (existing), UX-10 (existing), INT-004 (existing), INT-005 (existing) (FairTraze test case sheet)
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, waitFor, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -469,6 +470,7 @@ describe("AdminPage compact list: menu, pagination, overview, phone", () => {
     expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
   });
 
+  // ADM-12: 5 rows per page by default and the 'x-y of n users' footer
   it("starts at 5 rows per page, asks the server for 5, and shows 'x-y of n users'", () => {
     totalOverride = 17;
     renderPage();
@@ -518,6 +520,7 @@ describe("AdminPage compact list: menu, pagination, overview, phone", () => {
     vi.restoreAllMocks();
   });
 
+  // ADM-05: the overview shows first, above the user list
   it("shows the overview counts above the user list, unchanged", () => {
     overviewData = { users: { total: 9, admins: 1, instructors: 3, students: 5, active: 8, inactive: 1 } };
     renderPage();

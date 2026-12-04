@@ -1,3 +1,4 @@
+// Test cases: INT-041 (new), PRV-14 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import type { ScoredMember, DocumentScoredMember, CombinedScoredMember, TeamReport, AnyScoredMember } from "@shared/types.js";
@@ -60,6 +61,7 @@ const get = (projectId: number, user: Parameters<typeof authHeaderFor>[0]) =>
   request(app).get(`/api/student/group/${projectId}`).set("Authorization", authHeaderFor(user));
 
 describe("student payload: reducedRate", () => {
+  // INT-041: the member's own report gets the reduced-rate note; other members' amounts are not sent
   it("GITHUB: own row gets reducedNote true; the other member's amounts and reasons are not sent", async () => {
     const { project, a, b } = await setup("GITHUB");
     await prisma.user.update({ where: { id: a.id }, data: { githubUsername: "alice-gh" } });

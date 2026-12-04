@@ -1,3 +1,4 @@
+// Test cases: ADM-03 (new), INT-004 (existing), INT-006 (existing) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -11,6 +12,7 @@ const setActive = (admin: Parameters<typeof authHeaderFor>[0], id: number, activ
 
 describe("deactivate then Undo", () => {
   // INT-004
+  // ADM-03: deactivate blocks the account at once; Undo restores it
   it("blocks the account immediately, and Undo restores the same session and sign-in cleanly", async () => {
     const { user: admin } = await createUser({ systemRole: "ADMIN" });
     const { user: target } = await createUser({ email: "undo-target@example.com", password: "correct-password" });

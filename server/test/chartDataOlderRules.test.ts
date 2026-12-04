@@ -1,3 +1,4 @@
+// Test cases: INT-042 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import { buildChartData, buildMemberChartData } from "../src/lib/chartData.js";
 import { SCORING_RULES_VERSION } from "@shared/scoringRules.js";
@@ -13,6 +14,7 @@ const run = (iso: string, version: number | undefined) => ({
   }),
 });
 
+// INT-042: older-rules analyses are left out of Share over time and flagged with a note
 describe("olderRulesHidden", () => {
   it("is true when an older-rules run was left out, and the run is not in the series", () => {
     const d = buildChartData([run("2026-11-01T02:00:00Z", SCORING_RULES_VERSION - 1), run("2026-11-09T02:00:00Z", SCORING_RULES_VERSION)], "GITHUB", people);

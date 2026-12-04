@@ -1,3 +1,4 @@
+// Test cases: RPT-01 (existing), INT-011 (existing), INT-020 (existing), INT-024 (existing), INT-025 (existing), INT-028 (existing), INT-030 (existing), LDR-05 (existing), LDR-06 (existing), PRV-01 (existing), PRV-02 (existing), STU-08 (existing), STU-09 (existing), STU-11 (existing), STU-13 (existing), UX-01 (existing) (FairTraze test case sheet)
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

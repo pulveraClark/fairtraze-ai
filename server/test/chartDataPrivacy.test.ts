@@ -1,3 +1,4 @@
+// Test cases: INT-028 (new), INT-045 (new), PRV-01 (new), PRV-02 (new), PRV-16 (new), RPT-15 (new), STU-19 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import request from "supertest";
 import { prisma } from "../src/lib/prisma.js";
@@ -62,6 +63,7 @@ const get = (s: Seed, user: { id: number }, id = s.project.id) =>
   request(app).get(`/api/groups/${id}/chart-data`).set("Authorization", authHeaderFor(user as never));
 
 describe("GET /api/groups/:id/chart-data", () => {
+  // PRV-02: the leader's chart data has no Gini, band, index, health, flags or AI hints
   it("leader and owning instructor get names and percentages only: no Gini, bands, index, health label, flags or AI hints", async () => {
     const s = await setup();
     for (const user of [s.leader, s.instructor]) {
@@ -173,6 +175,7 @@ const getMe = (s: { project: { id: number } }, user: { id: number }, id = s.proj
   request(app).get(`/api/groups/${id}/chart-data/me`).set("Authorization", authHeaderFor(user as never));
 
 describe("GET /api/groups/:id/chart-data/me", () => {
+  // STU-19: My charts data carries only the member's own numbers
   it("a plain member gets only their own numbers: no teammate name or share, no Gini, health, flags or AI text", async () => {
     const s = await setupMember();
     const res = await getMe(s, s.member);

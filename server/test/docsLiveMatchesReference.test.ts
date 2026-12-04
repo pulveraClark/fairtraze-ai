@@ -1,3 +1,4 @@
+// Test cases: DOC-09 (new), INT-014 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import type { EditEvent } from "@prisma/client";
 import { Y } from "../src/collab/yjsCjs.js";
@@ -82,6 +83,7 @@ function expectSame(pieces: Piece[]) {
 const SENT = "This sentence is long enough to count as text.";
 
 describe("live Docs path matches the study reference (no captions or boilerplate)", () => {
+  // DOC-09: repeated text counts once on the live Docs path
   it("repeated text counts once (case and spacing ignored)", () => {
     const { lv } = expectSame([
       { kind: "sentence", text: SENT },

@@ -1,3 +1,4 @@
+// Test cases: RPT-10 (new), INS-10 (existing) (FairTraze test case sheet)
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { RouterProvider } from "../router";
@@ -54,6 +55,7 @@ describe("GroupSummaryCard member legend", () => {
   });
 });
 
+// RPT-10: a report made with older rules shows the scoring-updated notice
 describe("GroupSummaryCard with older scoring rules", () => {
   it("shows the scoring-updated notice and a Re-analyze button when the report uses older rules", () => {
     renderCard(["A", "B"], { rulesOutdated: true });

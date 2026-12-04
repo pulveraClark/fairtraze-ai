@@ -1,4 +1,5 @@
-// RPT-01, RPT-10: the instructor report page's "View charts" button and the older-rules notice.
+// Test cases: RPT-01 (existing), RPT-10 (existing) (FairTraze test case sheet)
+// The instructor report page's "View charts" button and the older-rules notice.
 // Display only: the page reads a stored report; nothing here touches scoring.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";

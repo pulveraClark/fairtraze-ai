@@ -1,3 +1,4 @@
+// Test cases: DOC-09 (new), DOC-10 (new), INT-014 (new), INT-015 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import {
   adjustDocsInserts, applyInsertRule, applyDocsDayCap, insertCountFraction, isRepeatedInsert, normalizeText,
@@ -18,6 +19,7 @@ describe("rules v5 Docs constants", () => {
   });
 });
 
+// DOC-09: repeated text counts once
 describe("repeated text (per insert)", () => {
   const para = "The team agreed on the plan for the milestone.";
   it("counts once per member, ignoring case and spacing", () => {
@@ -41,6 +43,7 @@ describe("repeated text (per insert)", () => {
   });
 });
 
+// DOC-10: one very large paste counts in part beyond 1,500 characters
 describe("insert rule (1,500 in full, the rest at 0.25)", () => {
   it("an insert at or under 1,500 counts in full", () => {
     expect(applyInsertRule(1500)).toBe(1500);

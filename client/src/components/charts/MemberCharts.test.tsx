@@ -1,3 +1,4 @@
+// Test cases: PRV-01 (new), PRV-16 (new), STU-08 (new), STU-19 (new) (FairTraze test case sheet)
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { MemberChartDataDto } from "@shared/chartData";
@@ -35,6 +36,7 @@ describe("OwnWorkCard", () => {
     expect(screen.getByText("Your commits by type")).toBeTruthy();
   });
 
+  // PRV-16: My charts show no Gini, health or other member
   it("never mentions Gini, health or teammates", () => {
     const { container } = render(<OwnWorkCard data={base} {...props} />);
     expect(container.textContent ?? "").not.toMatch(/gini|team health|moderate risk|high risk|healthy|teammate/i);
