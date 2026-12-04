@@ -113,6 +113,26 @@ describe("StudentGroupPage", () => {
     expect(screen.queryByRole("dialog", { name: "My charts" })).toBeNull();
   });
 
+  // RPT-01
+  it("the leader sees View charts on an analyzed group, and not when report.noActivity", () => {
+    const leaderData = (noActivity: boolean) => groupFixture({
+      membership: { role: "LEADER", functionalRoles: ["DEVELOPER"], joinedAt: "", roleSuggestion: null },
+      report: {
+        ...(groupFixture().report as object),
+        noActivity,
+        team: [{ userId: 1, name: "Ana Cruz", isLeader: true, functionalRoles: ["DEVELOPER"], hasAvatar: false, avatarUpdatedAt: null, contributionShare: noActivity ? 0 : 1, githubContributionShare: noActivity ? 0 : 1, documentContributionShare: 0, flags: noActivity ? ["inactive"] : [], tasks: { open: 0, done: 0 } }],
+      },
+    });
+    window.history.pushState({}, "", REPORT);
+    state.data = leaderData(false);
+    renderPage();
+    expect(screen.getAllByRole("button", { name: "View charts" })).toHaveLength(1);
+    cleanup();
+    state.data = leaderData(true);
+    renderPage();
+    expect(screen.queryByRole("button", { name: "View charts" })).toBeNull();
+  });
+
   it("neither a member's page nor a leader's page shows the fixed counting rules (instructor-only)", () => {
     const hidden = () => {
       const text = document.body.textContent ?? "";
